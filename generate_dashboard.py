@@ -8,6 +8,11 @@ Usage:
 
     output = risk_graph.invoke(input={'pdf_path': 'contract.pdf'})
     html = generate_dashboard_html(output)
+    # When that state includes pdf_path, the call also writes
+    # ``<contract-name>.score-audit.jsonl`` next to the contract. The HTML
+    # header shows the playbook version, scorer version, and golden-set
+    # manifest hash from that record. The audit file itself stays out of the
+    # page, so the page security hash stays the same.
 
     # Save to file:
     with open('dashboard.html', 'w') as f:
@@ -18,10 +23,22 @@ Usage:
     components.html(html, height=2400, scrolling=True)
 """
 
+import hashlib
+import html
 import json
 import os
 import re
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+
+try:
+    import fcntl as _fcntl
+except ImportError:  # pragma: no cover - Windows has no fcntl
+    _fcntl = None  # type: ignore[assignment]
+
+try:
+    import msvcrt as _msvcrt
+except ImportError:
+    _msvcrt = None  # type: ignore[assignment]
 
 # --- Tolerant parsing helpers -------------------------------------------------
 # Real Mixtral/Mistral output deviates from the prompt's bullet+**bold** template:
@@ -93,17 +110,57 @@ _LIKE_LIKELY = ('likely', 'probable', 'certain', 'frequent', 'expected',
                 'anticipated', 'foreseeable', 'foreseen', 'often')
 _LIKE_POSSIBLE = ('possible', 'occasional', 'conceivable', 'sometimes')
 
+# Prefixes that cancel the positive stem that follows. 'not a' is its own prefix
+# so 'not a significant' is removed whole. Longest phrases are matched first.
+# 'unlikely' is not in this list: it is a real low-likelihood word, not a
+# negated 'likely'. 'no material risk' is stripped so it cannot raise severity
+# even though 'material' itself is not a high-severity stem.
+_NEGATION_PREFIXES = ('not a', 'not', 'no', 'non', 'less', 'never', 'without')
+_NEGATION_EXTRAS = ('no material risk', 'not a material risk')
+
+
+def _build_negated_phrases():
+    """Every negated form of a positive likelihood or severity stem."""
+    stems = tuple(dict.fromkeys((*_LEVEL_HIGH, *_LIKE_LIKELY)))
+    phrases = {f'{prefix} {stem}' for stem in stems for prefix in _NEGATION_PREFIXES}
+    phrases.update(_NEGATION_EXTRAS)
+    return tuple(sorted(phrases, key=len, reverse=True))
+
+
+_NEGATED_PHRASES = _build_negated_phrases()
+_NEGATED_RES = tuple(re.compile(r'\b' + re.escape(phrase) + r'\b') for phrase in _NEGATED_PHRASES)
+
 
 def _has_word(text, words):
     """True if any of ``words`` appears as a whole word in ``text``."""
     return any(re.search(r'\b' + re.escape(w) + r'\b', text) for w in words)
 
 
+def _scoring_text(value):
+    """Lowercase ``value``, flatten separators, and drop negated phrases.
+
+    Hyphens and dashes become spaces, and repeated whitespace collapses, so
+    'not-likely' and 'not  likely' are the same phrase as 'not likely'. What
+    remains is what likelihood and severity are scored from: the same result as
+    the clause with those phrases deleted. The word 'unlikely' is kept, so a
+    sentence that says it is still Unlikely.
+    """
+    cleaned = value.lower()
+    cleaned = re.sub(r'[\u2010-\u2015\-]+', ' ', cleaned)
+    cleaned = re.sub(r'\s+', ' ', cleaned).strip()
+    # 'un-likely' flattens to 'un likely'. Join it back into the low-likelihood
+    # word so the later 'likely' check cannot read it as Likely.
+    cleaned = re.sub(r'\bun likely\b', 'unlikely', cleaned)
+    for pattern in _NEGATED_RES:
+        cleaned = pattern.sub(' ', cleaned)
+    return cleaned
+
+
 def _canon_level(value, default='Medium'):
     """Normalize a risk level / impact to one of High / Medium / Low."""
     if not value:
         return default
-    s = value.lower()
+    s = _scoring_text(value)
     # Low first so negations like 'insignificant' or 'very low' win over the
     # High/Medium tokens they contain.
     if _has_word(s, _LEVEL_LOW):
@@ -119,8 +176,9 @@ def _canon_likelihood(value, default='Possible'):
     """Normalize a likelihood to one of Unlikely / Possible / Likely."""
     if not value:
         return default
-    s = value.lower()
-    # 'unlikely' contains 'likely' — check the negatives first.
+    # 'unlikely' contains 'likely' — check the negatives first, after negated
+    # phrases have been removed so a leftover positive stem cannot win.
+    s = _scoring_text(value)
     if _has_word(s, _LIKE_UNLIKELY):
         return 'Unlikely'
     if _has_word(s, _LIKE_LIKELY):
@@ -853,16 +911,12 @@ def _build_timeline(metadata):
             for d, name, kind in events]
 
 
-def generate_dashboard_html(state):
-    """
-    Main entry point: takes pipeline State dict, returns complete HTML string.
+def build_contract_data(state):
+    """Score and enrich a pipeline state into the dashboard data object.
 
-    Args:
-        state: dict with keys 'key_clauses' (str), 'risk_assessment_report' (str),
-               'recommended_actions' (str). All are markdown/text from LLM output.
-
-    Returns:
-        Complete HTML string for the visualization dashboard.
+    This is the same object embedded in the dashboard. It does not include the
+    append-only score audit. ``generate_dashboard_html`` writes that log to its
+    own file so this object, and the dashboard security hash, stay unchanged.
     """
     # Prefer structured data from the pipeline nodes; fall back to parsing the
     # LLM markdown when structured lists aren't present (backward compatible).
@@ -905,14 +959,7 @@ def generate_dashboard_html(state):
     metadata = _build_metadata(state)
     timeline = _build_timeline(metadata)
 
-    # Read the HTML template
-    template_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                  'contract_visualization.html')
-    with open(template_path) as f:
-        template = f.read()
-
-    # Build the data object matching CONTRACT_DATA structure
-    data = {
+    return {
         'metadata': metadata,
         'keyClauses': clauses,
         'riskAssessment': risks,
@@ -931,6 +978,49 @@ def generate_dashboard_html(state):
         'playbookVersion': playbook.get('version', 'builtin'),
         'reliability': reliability,
     }
+
+
+def generate_dashboard_html(
+    state,
+    input_path=None,
+    timestamp=None,
+    audit_path=None,
+    cases_dir=None,
+    input_sha256=None,
+):
+    """
+    Main entry point: takes pipeline State dict, returns complete HTML string.
+
+    Args:
+        state: dict with keys 'key_clauses' (str), 'risk_assessment_report' (str),
+               'recommended_actions' (str). All are markdown/text from LLM output.
+               Notebook state also carries ``pdf_path``.
+        input_path: contract file to hash into the score audit. Falls back to
+               ``state['pdf_path']`` when that file exists.
+        timestamp: UTC time ``YYYY-MM-DDTHH:MM:SSZ`` stored on new score records.
+               The current UTC second is used when this is omitted.
+        audit_path: where to append the score audit. Defaults to a
+               ``.score-audit.jsonl`` file next to the contract.
+        cases_dir: golden case directory for the manifest hash. A missing
+               directory is recorded as ``unavailable``.
+        input_sha256: SHA-256 of the contract bytes already analyzed. When this
+               is set, the audit stores it instead of hashing ``input_path``
+               again. Local analysis passes the digest of the snapshot it read
+               before the model calls.
+
+    Returns:
+        Complete HTML string for the visualization dashboard. The header shows
+        the playbook version, scorer version, and golden-set manifest hash that
+        the score audit stores. The audit file itself is separate and is not
+        embedded, so the security hash is unchanged.
+    """
+    data = build_contract_data(state)
+
+    # Read the HTML template
+    template_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  'contract_visualization.html')
+    with open(template_path) as f:
+        template = f.read()
 
     data_json = json.dumps(data, indent=2, ensure_ascii=False)
 
@@ -973,7 +1063,836 @@ def generate_dashboard_html(state):
             "The template may have changed; the dashboard cannot be generated safely."
         )
 
+    # One snapshot for the header and for every new score record. A later
+    # change to the golden cases or the playbook must not make those disagree.
+    fields = reproducibility_fields(data, cases_dir)
+    result = inject_reproducibility_stamp(result, fields)
+
+    _record_dashboard_audit(
+        state,
+        input_path=input_path,
+        timestamp=timestamp,
+        audit_path=audit_path,
+        cases_dir=cases_dir,
+        input_sha256=input_sha256,
+        reproducibility=fields,
+    )
     return result
+
+
+# --- Append-only score audit (CRA-01 In-3) and human override (In-4) ---------
+# One record is appended per scored risk. A human override appends its own
+# later record for the same risk id. That record carries the reviewer, the old
+# band, the new band, a non-empty rationale, a timestamp, and the original
+# score record id. Nothing in this log rewrites or deletes an earlier record.
+# The log is not embedded in the dashboard HTML. The header stamp shows only
+# the three reproducibility values this log already stores.
+
+SCORER_VERSION = 'scorer-3x3-1'
+# Stored when the notebook download has no golden/cases directory. This is not
+# a hash, and it is not the hash of an empty directory.
+GOLDEN_MANIFEST_UNAVAILABLE = 'unavailable'
+AUDIT_SUFFIX = '.score-audit.jsonl'
+AUDIT_EVENTS = ('score', 'override')
+AUDIT_FIELDS = (
+    'recordId',
+    'event',
+    'riskId',
+    'clauseReference',
+    'likelihood',
+    'severity',
+    'score',
+    'playbookVersion',
+    'scorerVersion',
+    'goldenManifestHash',
+    'inputFileSha256',
+    'timestamp',
+    'rule',
+)
+# Human-override fields. Score records do not carry these, so an override cannot
+# be written by editing the original line. ``oldBand`` is the action band of the
+# stored score (the same thresholds as the dashboard, without a later mandatory
+# escalation, which the score record does not store).
+OVERRIDE_FIELDS = (
+    'reviewer',
+    'oldBand',
+    'newBand',
+    'rationale',
+    'originalRecordId',
+)
+ACTION_BANDS = tuple(name for _threshold, name in _BANDS)
+_TIMESTAMP_RE = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
+_SHA256_RE = re.compile(r'^[0-9a-f]{64}$')
+_AUDIT_NONEMPTY = (
+    'riskId',
+    'likelihood',
+    'severity',
+    'playbookVersion',
+    'scorerVersion',
+)
+# An override may change the score, the matrix inputs, the timestamp, and the
+# rule. These fields identify the contract and the scoring setup, so they have
+# to match the original score record.
+_PROVENANCE_FIELDS = (
+    'clauseReference',
+    'inputFileSha256',
+    'goldenManifestHash',
+    'playbookVersion',
+    'scorerVersion',
+)
+
+
+def _read_regular_file(path: str) -> bytes:
+    """Read a regular file without following a symlink and without writing it."""
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0)
+    fd = os.open(path, flags)
+    with os.fdopen(fd, 'rb') as handle:
+        return handle.read()
+
+
+def file_sha256(path: str) -> str:
+    """SHA-256 of a regular file's exact bytes. Does not follow links or write it."""
+    return hashlib.sha256(_read_regular_file(path)).hexdigest()
+
+
+def golden_manifest_hash(cases_dir: str | None = None) -> str:
+    """SHA-256 of the sorted golden case files (name and bytes).
+
+    Only ``golden/cases/*.json`` is hashed. Each name and body is length-prefixed
+    so one file cannot be rearranged into two. Audit fixtures live elsewhere, so
+    committing a fixture does not change this manifest. A missing cases directory
+    returns ``unavailable`` rather than the hash of an empty manifest or an error.
+    The notebook download does not include ``golden/cases``.
+    """
+    if cases_dir is None:
+        cases_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'golden', 'cases')
+    if not os.path.isdir(cases_dir):
+        return GOLDEN_MANIFEST_UNAVAILABLE
+    digest = hashlib.sha256()
+    for name in sorted(os.listdir(cases_dir)):
+        if not name.endswith('.json'):
+            continue
+        name_bytes = name.encode('utf-8')
+        body = _read_regular_file(os.path.join(cases_dir, name))
+        digest.update(len(name_bytes).to_bytes(4, 'big'))
+        digest.update(name_bytes)
+        digest.update(len(body).to_bytes(8, 'big'))
+        digest.update(body)
+    return digest.hexdigest()
+
+
+def _copy_json(value):
+    """Deep copy through JSON so a caller cannot change a stored record."""
+    return json.loads(json.dumps(value))
+
+
+def _require_timestamp(value: object) -> None:
+    if not isinstance(value, str) or not _TIMESTAMP_RE.fullmatch(value):
+        raise ValueError('timestamp must be YYYY-MM-DDTHH:MM:SSZ')
+    try:
+        datetime.strptime(value, '%Y-%m-%dT%H:%M:%SZ')
+    except ValueError:
+        raise ValueError('timestamp must be a real UTC time') from None
+
+
+def _require_matrix_score(record: dict) -> None:
+    """A score event must cite the matrix cell that produced its score."""
+    severity = record['severity']
+    likelihood = record['likelihood']
+    score = record['score']
+    expected = RISK_MATRIX.get(severity, {}).get(likelihood)
+    if score != expected:
+        raise ValueError(
+            f'score {score} does not match RISK_MATRIX[{severity}][{likelihood}] = {expected}'
+        )
+    needle = f'RISK_MATRIX[{severity}][{likelihood}] = {score}'
+    if needle not in record['rule']['evidence']:
+        raise ValueError('rule.evidence must include the matrix cell that produced the score')
+
+
+def _fields_for(event: str) -> tuple[str, ...]:
+    """Field order for one stored line. Score lines stay on ``AUDIT_FIELDS``."""
+    if event == 'override':
+        return AUDIT_FIELDS[:-1] + OVERRIDE_FIELDS + AUDIT_FIELDS[-1:]
+    return AUDIT_FIELDS
+
+
+def _is_legacy_override(record: dict) -> bool:
+    """An override saved before the reviewer fields existed.
+
+    Those lines have only the original score-record fields. Reopening the file
+    must keep them as written. A new override cannot use this shape.
+    """
+    return record.get('event') == 'override' and not any(field in record for field in OVERRIDE_FIELDS)
+
+
+def _validate_override_shape(record: dict) -> None:
+    """Reject an override that has no reviewer, no rationale, or the same band."""
+    reviewer = record['reviewer']
+    if not isinstance(reviewer, str) or not reviewer.strip():
+        raise ValueError('reviewer must be a non-empty string')
+    rationale = record['rationale']
+    if not isinstance(rationale, str) or not rationale.strip():
+        raise ValueError('rationale must be a non-empty string')
+    original_id = record['originalRecordId']
+    if not isinstance(original_id, str) or not original_id.strip():
+        raise ValueError('unknown original record id')
+    allowed = ', '.join(ACTION_BANDS)
+    old_band = record['oldBand']
+    new_band = record['newBand']
+    if old_band not in ACTION_BANDS:
+        raise ValueError(f'oldBand must be one of {allowed}')
+    if new_band not in ACTION_BANDS:
+        raise ValueError(f'newBand must be one of {allowed}')
+    if new_band == old_band:
+        raise ValueError('override band is unchanged')
+
+
+def _validate_audit_body(record: dict, *, from_replay: bool = False) -> None:
+    legacy = from_replay and _is_legacy_override(record)
+    required: tuple[str, ...]
+    if legacy or record.get('event') not in AUDIT_EVENTS:
+        required = AUDIT_FIELDS
+    else:
+        required = _fields_for(record['event'])
+    missing = [field for field in required if field != 'recordId' and field not in record]
+    if missing:
+        raise ValueError('audit record missing fields: ' + ', '.join(missing))
+    if record['event'] not in AUDIT_EVENTS:
+        raise ValueError(f'event must be one of {AUDIT_EVENTS}')
+    if record['event'] == 'override' and not legacy:
+        _validate_override_shape(record)
+    _require_timestamp(record['timestamp'])
+    manifest = record['goldenManifestHash']
+    if manifest != GOLDEN_MANIFEST_UNAVAILABLE and (
+        not isinstance(manifest, str) or not _SHA256_RE.fullmatch(manifest)
+    ):
+        raise ValueError(
+            'goldenManifestHash must be a lowercase SHA-256 hex digest or '
+            f'{GOLDEN_MANIFEST_UNAVAILABLE!r}'
+        )
+    digest = record['inputFileSha256']
+    if not isinstance(digest, str) or not _SHA256_RE.fullmatch(digest):
+        raise ValueError('inputFileSha256 must be a lowercase SHA-256 hex digest')
+    if not isinstance(record['clauseReference'], str):
+        raise ValueError('clauseReference must be a string')
+    for field in _AUDIT_NONEMPTY:
+        if not isinstance(record[field], str) or not record[field].strip():
+            raise ValueError(f'{field} must be a non-empty string')
+    if type(record['score']) is not int or not 0 <= record['score'] <= 10:
+        raise ValueError('score must be an integer from 0 to 10')
+    rule = record['rule']
+    if not isinstance(rule, dict):
+        raise ValueError('rule must be an object with id and evidence')
+    if not isinstance(rule.get('id'), str) or not rule['id'].strip():
+        raise ValueError('rule.id must be a non-empty string')
+    evidence = rule.get('evidence')
+    if not isinstance(evidence, str) or not evidence.strip():
+        raise ValueError('rule.evidence must be a non-empty string')
+    if record['event'] == 'score':
+        _require_matrix_score(record)
+
+
+class AuditLog:
+    """Append-only list of score records and later override records.
+
+    ``append`` copies the record, assigns the next record id, and stores it.
+    There is no update or delete. ``records`` returns copies, so changing a
+    returned dict does not change the log. ``append_human_override`` adds one
+    override record that points at the original score record.
+    """
+
+    def __init__(self) -> None:
+        self._records: list[dict] = []
+
+    def records(self) -> list[dict]:
+        return [_copy_json(record) for record in self._records]
+
+    def append(self, record: dict) -> dict:
+        return self._append(record, from_replay=False)
+
+    def _append(self, record: dict, *, from_replay: bool) -> dict:
+        if not isinstance(record, dict):
+            raise TypeError('audit record must be a dict')
+        if 'recordId' in record:
+            raise ValueError('recordId is assigned by the log and cannot be set by the caller')
+        stored = _copy_json(record)
+        legacy = from_replay and _is_legacy_override(stored)
+        _validate_audit_body(stored, from_replay=from_replay)
+        same_risk = [item for item in self._records if item['riskId'] == stored['riskId']]
+        if stored['event'] == 'score' and any(item['event'] == 'score' for item in same_risk):
+            raise ValueError(
+                f"score record for {stored['riskId']} already exists; append an override instead"
+            )
+        if stored['event'] == 'override' and not any(item['event'] == 'score' for item in same_risk):
+            raise ValueError(f"override requires a score record for {stored['riskId']}")
+        if stored['event'] == 'override':
+            _require_matching_provenance(stored, same_risk)
+            # An older override line has no original-record link. Leave it as
+            # stored. A new override must still point at the score record.
+            if not legacy:
+                _require_original_link(stored, self._records)
+        stored['recordId'] = f'AR-{len(self._records) + 1:03d}'
+        fields = AUDIT_FIELDS if legacy else _fields_for(stored['event'])
+        ordered = {key: stored[key] for key in fields}
+        self._records.append(ordered)
+        return _copy_json(ordered)
+
+    def append_human_override(
+        self,
+        *,
+        original_record_id: str,
+        reviewer: str,
+        new_band: str,
+        rationale: str,
+        timestamp: str,
+        clause_reference: str | None = None,
+        input_file_sha256: str | None = None,
+    ) -> dict:
+        """Append one human override. The original score record is not edited.
+
+        ``oldBand`` is taken from the original score. ``new_band`` must be a
+        different action band. A different clause or contract hash is rejected
+        by the same provenance check as any other override.
+        """
+        original = _score_record_by_id(self._records, original_record_id)
+        evidence = rationale if isinstance(rationale, str) and rationale.strip() else 'unset'
+        body = {
+            'event': 'override',
+            'riskId': original['riskId'],
+            'clauseReference': (
+                original['clauseReference'] if clause_reference is None else clause_reference
+            ),
+            'likelihood': original['likelihood'],
+            'severity': original['severity'],
+            'score': original['score'],
+            'playbookVersion': original['playbookVersion'],
+            'scorerVersion': original['scorerVersion'],
+            'goldenManifestHash': original['goldenManifestHash'],
+            'inputFileSha256': (
+                original['inputFileSha256'] if input_file_sha256 is None else input_file_sha256
+            ),
+            'timestamp': timestamp,
+            'reviewer': reviewer,
+            'oldBand': _band_for(original['score']),
+            'newBand': new_band,
+            'rationale': rationale,
+            'originalRecordId': original['recordId'],
+            'rule': {'id': 'human_override', 'evidence': evidence},
+        }
+        return self.append(body)
+
+    @classmethod
+    def load(cls, path: str) -> "AuditLog":
+        """Reopen an append-only log. Earlier lines are not rewritten."""
+        raw = _read_regular_file(path)
+        log = cls()
+        if raw == b'':
+            return log
+        text = raw.decode('utf-8')
+        if not text.endswith('\n'):
+            raise ValueError('audit log must be newline-terminated JSON lines')
+        # Split only on the newline this writer adds. Clause text may contain
+        # U+2028 / U+2029 / U+0085, which str.splitlines() would treat as breaks.
+        lines = text.split('\n')[:-1]
+        for line in lines:
+            if line == '':
+                raise ValueError('audit log has a blank line')
+            _replay_audit_line(log, line)
+        return log
+
+    def write_new(self, path: str, already: int) -> None:
+        """Append records added after ``already``. Never rewrites earlier lines."""
+        if already < 0 or already > len(self._records):
+            raise ValueError('audit write position is outside the log')
+        payload = b''.join(_audit_line(record) for record in self._records[already:])
+        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, 'O_NOFOLLOW', 0)
+        fd = os.open(path, flags, 0o600)
+        try:
+            start = os.lseek(fd, 0, os.SEEK_END)
+            view = memoryview(payload)
+            try:
+                while view:
+                    written = os.write(fd, view)
+                    if written <= 0:
+                        raise OSError('audit log write made no progress')
+                    view = view[written:]
+            except OSError:
+                os.ftruncate(fd, start)
+                raise
+        finally:
+            os.close(fd)
+
+
+def _audit_line(record: dict) -> bytes:
+    """One JSON line. Line-separator characters stay inside the JSON string."""
+    line = json.dumps(record, ensure_ascii=False)
+    line = line.replace('\u2028', '\\u2028').replace('\u2029', '\\u2029').replace('\u0085', '\\u0085')
+    return (line + '\n').encode('utf-8')
+
+
+def _replay_audit_line(log: AuditLog, line: str) -> None:
+    parsed = json.loads(line)
+    if not isinstance(parsed, dict):
+        raise ValueError('audit log line must be a JSON object')
+    record_id = parsed.pop('recordId', None)
+    if not isinstance(record_id, str):
+        raise ValueError('audit log line is missing recordId')
+    stored = log._append(parsed, from_replay=True)
+    if stored['recordId'] != record_id:
+        raise ValueError('audit log record ids are not sequential')
+
+
+def _require_matching_provenance(stored: dict, same_risk: list[dict]) -> None:
+    """Reject an override that names the same risk but a different contract or clause."""
+    original = next(item for item in same_risk if item['event'] == 'score')
+    mismatched = [field for field in _PROVENANCE_FIELDS if stored.get(field) != original.get(field)]
+    if mismatched:
+        raise ValueError(
+            'override provenance does not match the score record for '
+            f"{stored['riskId']}: " + ', '.join(mismatched)
+        )
+
+
+def _score_record_by_id(records: list[dict], original_record_id: object) -> dict:
+    """Return the score record with this id, or reject an unknown id."""
+    if not isinstance(original_record_id, str) or not original_record_id.strip():
+        raise ValueError('unknown original record id')
+    original = next(
+        (
+            item for item in records
+            if item['recordId'] == original_record_id and item['event'] == 'score'
+        ),
+        None,
+    )
+    if original is None:
+        raise ValueError(f'unknown original record id: {original_record_id}')
+    return original
+
+
+def _require_original_link(stored: dict, records: list[dict]) -> None:
+    """The override must point at the score record for the same risk.
+
+    ``oldBand`` has to be the band of that stored score, so a caller cannot
+    rewrite what the original line said.
+    """
+    original = _score_record_by_id(records, stored.get('originalRecordId'))
+    if original['riskId'] != stored['riskId']:
+        raise ValueError(f"unknown original record id: {stored.get('originalRecordId')}")
+    expected = _band_for(original['score'])
+    if stored['oldBand'] != expected:
+        raise ValueError(
+            f"oldBand {stored['oldBand']} does not match the original score band {expected}"
+        )
+
+
+_REPRO_STAMP_RE = re.compile(
+    r'(<p id="reproStamp" class="subtitle">)(.*?)(</p>)',
+    re.DOTALL,
+)
+_REPRO_STAMP_FIELDS = (
+    ('playbookVersion', 'Playbook version'),
+    ('scorerVersion', 'Scorer version'),
+    ('goldenManifestHash', 'Golden-set manifest hash'),
+)
+
+
+def reproducibility_fields(data: dict, cases_dir: str | None = None) -> dict[str, str]:
+    """The three values stored on every score audit record.
+
+    ``playbookVersion`` is the playbook version already on the scored dashboard
+    data (``builtin`` when that version is missing). ``scorerVersion`` is
+    ``SCORER_VERSION``. ``goldenManifestHash`` is ``golden_manifest_hash``,
+    including ``unavailable`` when the cases directory is missing.
+    """
+    return {
+        'playbookVersion': str(data.get('playbookVersion') or 'builtin'),
+        'scorerVersion': SCORER_VERSION,
+        'goldenManifestHash': golden_manifest_hash(cases_dir),
+    }
+
+
+def format_reproducibility_stamp(fields: dict[str, str]) -> str:
+    """Escaped header text for the three reproducibility values.
+
+    The values are the audit fields. The labels are fixed. ``html.escape``
+    keeps a value from being read as markup.
+    """
+    parts = [
+        f'{label}: {html.escape(str(fields[key]), quote=True)}'
+        for key, label in _REPRO_STAMP_FIELDS
+    ]
+    return '. '.join(parts) + '.'
+
+
+def inject_reproducibility_stamp(page: str, fields: dict[str, str]) -> str:
+    """Replace the header stamp with escaped static HTML.
+
+    Only the first ``<header>`` is edited. This does not touch the hashed
+    inline script or the style block.
+    """
+    text = format_reproducibility_stamp(fields)
+    start = page.find('<header')
+    end = page.find('</header>', start)
+    if start == -1 or end == -1:
+        raise ValueError('dashboard header is missing the reproducibility stamp')
+    header = page[start:end]
+    updated, count = _REPRO_STAMP_RE.subn(
+        lambda match: match.group(1) + text + match.group(3),
+        header,
+        count=1,
+    )
+    if count != 1:
+        raise ValueError('dashboard header is missing the reproducibility stamp')
+    return page[:start] + updated + page[end:]
+
+
+def _reproducibility_snapshot(fields: dict) -> dict[str, str]:
+    """Copy the three stamp values so a later change cannot split them."""
+    if not isinstance(fields, dict):
+        raise TypeError('reproducibility snapshot must be a dict')
+    snapshot: dict[str, str] = {}
+    for key in ('playbookVersion', 'scorerVersion', 'goldenManifestHash'):
+        value = fields[key]
+        if not isinstance(value, str):
+            raise TypeError(f'{key} must be a string')
+        snapshot[key] = value
+    return snapshot
+
+
+def _score_audit_body(
+    index, risk, playbook_version, manifest_hash, input_sha256, timestamp, scorer_version,
+):
+    """One score record for a risk that has already been scored."""
+    severity = risk.get('riskLevel', '')
+    likelihood = risk.get('likelihood', '')
+    score = risk.get('score')
+    row = RISK_MATRIX.get(severity, {})
+    expected = row.get(likelihood)
+    if score != expected:
+        raise ValueError(
+            f'score {score} does not match RISK_MATRIX[{severity}][{likelihood}] = {expected}'
+        )
+    entry = (risk.get('playbookRef') or {}).get('id') or 'none'
+    return {
+        'event': 'score',
+        'riskId': f'RK-{index:03d}',
+        'clauseReference': str(risk.get('clauseReference', '')),
+        'likelihood': likelihood,
+        'severity': severity,
+        'score': score,
+        'playbookVersion': playbook_version,
+        'scorerVersion': scorer_version,
+        'goldenManifestHash': manifest_hash,
+        'inputFileSha256': input_sha256,
+        'timestamp': timestamp,
+        'rule': {
+            'id': 'RISK_MATRIX',
+            'evidence': (
+                f'RISK_MATRIX[{severity}][{likelihood}] = {score} '
+                f'after canonical severity and likelihood. Playbook entry: {entry}.'
+            ),
+        },
+    }
+
+
+def build_score_audit(
+    state,
+    input_path: str,
+    timestamp: str,
+    cases_dir: str | None = None,
+    input_sha256: str | None = None,
+    reproducibility: dict | None = None,
+) -> AuditLog:
+    """Append one score record per scored risk.
+
+    ``input_path`` is the contract file for this ``state``. The caller pairs
+    them. When ``input_sha256`` is omitted, this function hashes that file and
+    does not write it. Pass ``input_sha256`` when those bytes were already read
+    for analysis, so a later edit is not recorded in their place. ``timestamp``
+    is required (``YYYY-MM-DDTHH:MM:SSZ``) so a test run does not depend on the
+    clock. ``reproducibility`` is the playbook version, scorer version, and
+    golden-set manifest hash already chosen for this build. When it is set,
+    those three values are stored as given and the golden cases are not read
+    again.
+    """
+    _require_timestamp(timestamp)
+    if input_sha256 is None:
+        digest = file_sha256(input_path)
+    elif isinstance(input_sha256, str) and _SHA256_RE.fullmatch(input_sha256):
+        digest = input_sha256
+    else:
+        raise ValueError('input_sha256 must be a lowercase SHA-256 hex digest')
+    # Freeze a caller snapshot before scoring reads the playbook again.
+    fields = None if reproducibility is None else _reproducibility_snapshot(reproducibility)
+    data = build_contract_data(state)
+    if fields is None:
+        fields = reproducibility_fields(data, cases_dir)
+    log = AuditLog()
+    for index, risk in enumerate(data['riskAssessment'], start=1):
+        log.append(_score_audit_body(
+            index=index,
+            risk=risk,
+            playbook_version=fields['playbookVersion'],
+            manifest_hash=fields['goldenManifestHash'],
+            input_sha256=digest,
+            timestamp=timestamp,
+            scorer_version=fields['scorerVersion'],
+        ))
+    return log
+
+
+def audit_sidecar_path(output_path: str) -> str:
+    """Score-audit file that sits next to a dashboard, outside the HTML."""
+    root, _ext = os.path.splitext(output_path)
+    return root + AUDIT_SUFFIX
+
+
+def _utc_timestamp() -> str:
+    return datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def _paths_are_same(left: str, right: str) -> bool:
+    try:
+        return os.path.samefile(left, right)
+    except OSError:
+        return os.path.realpath(left) == os.path.realpath(right)
+
+
+def _hashable_contract_path(path: str) -> str:
+    """Regular file whose bytes are hashed.
+
+    A symlink is resolved once so a CLI or notebook path that already reads
+    through a link can still be audited. ``file_sha256`` then refuses to follow
+    any link that remains.
+    """
+    if not os.path.islink(path):
+        return path
+    candidate = os.path.realpath(path)
+    if not os.path.isfile(candidate):
+        raise OSError(f'contract path must be a regular file: {path}')
+    return candidate
+
+
+def _contract_path_for_audit(state, input_path: str | None) -> str | None:
+    if input_path is not None:
+        if not isinstance(input_path, str) or not input_path:
+            raise ValueError('input_path must be the contract file path')
+        return input_path
+    if isinstance(state, dict):
+        candidate = state.get('pdf_path')
+        if isinstance(candidate, str) and candidate and os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def _default_audit_path(contract_path: str) -> str:
+    directory = os.path.dirname(os.path.abspath(contract_path))
+    stem, _ext = os.path.splitext(os.path.basename(contract_path))
+    return os.path.join(directory, stem + AUDIT_SUFFIX)
+
+
+def _prepare_lock_byte(fd: int) -> None:
+    """Give a Windows byte-range lock one byte to hold. POSIX locks need none.
+
+    Two processes can both see an empty file and each append a byte. The lock
+    is always the first byte, so the extra byte does not weaken it.
+    """
+    if os.lseek(fd, 0, os.SEEK_END) == 0:
+        os.write(fd, b'\0')
+    os.lseek(fd, 0, os.SEEK_SET)
+
+
+def _win_lock(fd: int, mode_name: str) -> None:
+    """Byte-range lock. ``mode_name`` is ``LK_LOCK`` or ``LK_UNLCK``."""
+    if _msvcrt is None:
+        raise OSError('Windows file locking is unavailable')
+    # Attribute access fails type-checking here: the Windows msvcrt stub is not
+    # available on the Linux type-check run.
+    locking = getattr(_msvcrt, 'locking')  # noqa: B009
+    locking(fd, getattr(_msvcrt, mode_name), 1)
+
+
+def _acquire_exclusive_lock(fd: int) -> None:
+    """Block until this process holds the lock on ``fd``.
+
+    The Windows lock waits about ten seconds, then raises. The score file is
+    left unchanged, so a timed-out build does not reuse a record id.
+    """
+    if os.name == 'nt':
+        _prepare_lock_byte(fd)
+        _win_lock(fd, 'LK_LOCK')
+        return
+    if _fcntl is None:
+        raise OSError('POSIX file locking is unavailable')
+    _fcntl.flock(fd, _fcntl.LOCK_EX)
+
+
+def _release_exclusive_lock(fd: int) -> None:
+    """Release a lock taken by ``_acquire_exclusive_lock``."""
+    if os.name == 'nt':
+        os.lseek(fd, 0, os.SEEK_SET)
+        _win_lock(fd, 'LK_UNLCK')
+        return
+    if _fcntl is None:
+        raise OSError('POSIX file locking is unavailable')
+    _fcntl.flock(fd, _fcntl.LOCK_UN)
+
+
+class _InterprocessLock:
+    """Exclusive lock across processes for one audit sidecar.
+
+    The lock file is kept after the write. Removing it would let a new file
+    race with a process that still holds the old one. Closing the descriptor
+    releases the lock, including when the process crashes. ``O_NOFOLLOW``
+    refuses a symlink at the lock path on systems that support that flag.
+    """
+
+    def __init__(self, path: str) -> None:
+        self._path = path
+        self._fd: int | None = None
+
+    def __enter__(self) -> "_InterprocessLock":
+        flags = os.O_RDWR | os.O_CREAT | getattr(os, 'O_NOFOLLOW', 0)
+        fd = os.open(self._path, flags, 0o600)
+        try:
+            _acquire_exclusive_lock(fd)
+        except BaseException:
+            os.close(fd)
+            raise
+        self._fd = fd
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        fd = self._fd
+        self._fd = None
+        if fd is None:
+            return
+        try:
+            _release_exclusive_lock(fd)
+        finally:
+            os.close(fd)
+
+
+def _snapshot_sha256(state, input_sha256: str | None) -> str | None:
+    """Digest of the bytes already analyzed, when the caller captured one.
+
+    An explicit digest wins. Otherwise a local-model run stores the digest on
+    ``state['local_llm']['input_file_sha256']`` from the single read that fed
+    the model. A value that is present but not a lowercase SHA-256 digest is
+    refused. Callers that did not snapshot still hash the path.
+    """
+    if input_sha256 is not None:
+        return input_sha256
+    if not isinstance(state, dict):
+        return None
+    info = state.get('local_llm')
+    if not isinstance(info, dict) or 'input_file_sha256' not in info:
+        return None
+    snapshot = info.get('input_file_sha256')
+    if isinstance(snapshot, str) and _SHA256_RE.fullmatch(snapshot):
+        return snapshot
+    raise ValueError('input_sha256 must be a lowercase SHA-256 hex digest')
+
+
+def _record_dashboard_audit(
+    state,
+    input_path,
+    timestamp,
+    audit_path,
+    cases_dir,
+    input_sha256=None,
+    reproducibility=None,
+) -> None:
+    """Append score records for this analysis. Does not touch the HTML."""
+    contract_path = _contract_path_for_audit(state, input_path)
+    if contract_path is None:
+        return
+    when = timestamp if timestamp is not None else _utc_timestamp()
+    destination = audit_path if audit_path is not None else _default_audit_path(contract_path)
+    hashed = _hashable_contract_path(contract_path)
+    if _paths_are_same(hashed, destination) or _paths_are_same(contract_path, destination):
+        raise ValueError('audit log path must be different from the contract file')
+    fresh = build_score_audit(
+        state,
+        hashed,
+        when,
+        cases_dir=cases_dir,
+        input_sha256=_snapshot_sha256(state, input_sha256),
+        reproducibility=reproducibility,
+    )
+    # Load, check, and append under one lock. O_APPEND only places the write;
+    # without this, two builds can read the same history and reuse record ids.
+    with _InterprocessLock(destination + '.lock'):
+        if os.path.exists(destination):
+            log = AuditLog.load(destination)
+        else:
+            log = AuditLog()
+        already = len(log.records())
+        seen = {record['riskId']: record for record in log.records() if record['event'] == 'score'}
+        for record in fresh.records():
+            prior = seen.get(record['riskId'])
+            body = {key: value for key, value in record.items() if key != 'recordId'}
+            if prior is None:
+                log.append(body)
+                continue
+            # Keep the original score. The same contract and clause with the same
+            # score is a re-run. A different contract, clause, or score is refused
+            # before any new line is written, so the page is not returned either.
+            mismatched = [
+                field for field in _PROVENANCE_FIELDS if prior.get(field) != record.get(field)
+            ]
+            if mismatched:
+                raise ValueError(
+                    f"score record for {record['riskId']} already exists with different provenance: "
+                    + ', '.join(mismatched)
+                )
+            changed = [
+                field for field in ('likelihood', 'severity', 'score', 'rule')
+                if prior.get(field) != record.get(field)
+            ]
+            if changed:
+                raise ValueError(
+                    f"score record for {record['riskId']} already exists with a different score: "
+                    + ', '.join(changed)
+                )
+        log.write_new(destination, already)
+
+
+def write_human_override(
+    audit_path: str,
+    *,
+    original_record_id: str,
+    reviewer: str,
+    new_band: str,
+    rationale: str,
+    timestamp: str,
+    clause_reference: str | None = None,
+    input_file_sha256: str | None = None,
+) -> dict:
+    """Append one human override to an existing score history file.
+
+    Uses the same lock and append-only writer as scoring. A rejected override
+    (missing rationale, unknown original id, unchanged band, or a different
+    contract or clause) does not add a line. The original score line is never
+    rewritten.
+    """
+    if not os.path.isfile(audit_path):
+        raise ValueError(f'unknown original record id: {original_record_id}')
+    with _InterprocessLock(audit_path + '.lock'):
+        log = AuditLog.load(audit_path)
+        already = len(log.records())
+        stored = log.append_human_override(
+            original_record_id=original_record_id,
+            reviewer=reviewer,
+            new_band=new_band,
+            rationale=rationale,
+            timestamp=timestamp,
+            clause_reference=clause_reference,
+            input_file_sha256=input_file_sha256,
+        )
+        log.write_new(audit_path, already)
+        return stored
 
 
 if __name__ == '__main__':

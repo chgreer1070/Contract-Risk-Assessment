@@ -48,6 +48,16 @@ You do **not** need Hugging Face tokens, CUDA, Unsloth, or Colab.
    ```bash
    python -m local_llm analyze contract.txt -o dashboard.html
    ```
+
+   This also writes `dashboard.score-audit.jsonl` beside the dashboard. That
+   file is the score history. A human override adds its own later line to that
+   same file and does not change the earlier score line. It is not inside the
+   HTML page. Running the
+   command again does not duplicate scores that are already recorded. The
+   fingerprint in that history is taken from the contract file at the moment
+   analysis starts. If the file changes while the model is still working, the
+   history keeps the original fingerprint. Two analyses that share one history
+   file wait their turn, so the history is not mixed together.
 6. **Open `dashboard.html`** in your browser. Same dashboard as before —
    scores, reasoning, verified quotes, "Needs review only" filter.
 
@@ -89,5 +99,9 @@ Ollama's OpenAI-compatible URL is `http://127.0.0.1:11434/v1`.
 - **0 clauses / 0 risks** — the model replied in prose instead of JSON. Load a
   stronger instruct model and retry; the tool already strips markdown fences
   when it can.
+- **"output must be different from the input contract path"** — the dashboard
+  has to be a different file. The command stops before it reads or writes if
+  `-o` is the contract itself, another spelling of that path, a shortcut to it,
+  or a second name for the same file. The contract file is left unchanged.
 - **Slow / out of memory** — pick a smaller model (14B instead of 32B) or close
   other GPU-heavy apps.

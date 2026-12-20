@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
@@ -304,7 +306,145 @@ def test_cli_ping_and_analyze(tmp_path, standin):
     html = out.read_text(encoding='utf-8')
     assert 'contract-data' in html
     assert 'Limitation of Liability' in html
+    audit = tmp_path / 'dash.score-audit.jsonl'
+    records = [json.loads(line) for line in audit.read_text(encoding='utf-8').splitlines()]
+    assert len(records) == 1
+    assert records[0]['event'] == 'score'
+    assert records[0]['riskId'] == 'RK-001'
+    assert records[0]['inputFileSha256'] == _sha256(src)
+    assert 'goldenManifestHash' not in html
+    assert 'inputFileSha256' not in html
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_cli_analyze_leaves_input_file_byte_identical(tmp_path, standin, capsys, monkeypatch):
+    """Running analyze must not change the contract file, even if output points at it."""
+    src = tmp_path / 'msa.txt'
+    original = b'Section 8.1 Liability is capped at fees paid.\n'
+    src.write_bytes(original)
+    before = _sha256(src)
+
+    def run(input_path: str, output_path: str | None = None) -> int:
+        args = [
+            'analyze', input_path,
+            '--base-url', standin, '--model', 'stand-in-model', '--timeout', '5',
+        ]
+        if output_path is not None:
+            args.extend(['-o', output_path])
+        return cli_main(args)
+
+    def assert_refused(input_path: str, output_path: str | None, contract: Path) -> None:
+        digest = _sha256(contract)
+        assert run(input_path, output_path) == 2
+        assert 'must be different' in capsys.readouterr().err
+        assert _sha256(contract) == digest
+        assert contract.read_bytes() == original
+
+    out = tmp_path / 'dashboard.html'
+    assert run(str(src), str(out)) == 0
+    capsys.readouterr()
+    assert _sha256(src) == before
+    assert src.read_bytes() == original
+    assert 'Limitation of Liability' in out.read_text(encoding='utf-8')
+
+    (tmp_path / 'sub').mkdir()
+    alias = tmp_path / 'alias.txt'
+    alias.symlink_to(src)
+    hard = tmp_path / 'hard.txt'
+    os.link(src, hard)
+
+    assert_refused(str(src), str(src), src)
+    assert_refused(str(src), str(tmp_path / 'sub' / '..' / 'msa.txt'), src)
+    assert_refused(str(src), str(alias), src)
+    assert_refused(str(src), str(hard), src)
+    monkeypatch.chdir(tmp_path)
+    assert_refused('msa.txt', str(src.resolve()), src)
+
+    # Default --output is dashboard.html in the working directory.
+    nested = tmp_path / 'nested'
+    nested.mkdir()
+    default_src = nested / 'dashboard.html'
+    default_src.write_bytes(original)
+    monkeypatch.chdir(nested)
+    assert_refused('dashboard.html', None, default_src)
+
+
+def test_cli_audit_digest_matches_the_bytes_read_before_the_model(tmp_path, monkeypatch):
+    """An edit during the first model call must not change the recorded fingerprint."""
+    src = tmp_path / 'msa.txt'
+    original = b'Section 8.1 Liability is unlimited.\n'
+    revised = b'Section 8.1 Liability is capped at fees paid.\n'
+    src.write_bytes(original)
+    seen = []
+
+    def fake_chat(messages, **_kwargs):
+        prompt = messages[0]['content']
+        seen.append(prompt)
+        if len(seen) == 1:
+            src.write_bytes(revised)
+        return _reply_for(prompt)
+
+    monkeypatch.setattr('local_llm.pipeline.chat', fake_chat)
+    out = tmp_path / 'dash.html'
+    code = cli_main([
+        'analyze', str(src), '-o', str(out),
+        '--base-url', 'http://127.0.0.1:9/v1', '--model', 'mock', '--timeout', '5',
+    ])
+    assert code == 0
+    assert src.read_bytes() == revised
+    assert seen
+    assert 'unlimited' in seen[0]
+    assert 'Liability is capped at fees paid.' not in ''.join(seen)
+    audit = tmp_path / 'dash.score-audit.jsonl'
+    records = [json.loads(line) for line in audit.read_text(encoding='utf-8').splitlines()]
+    assert records
+    original_digest = hashlib.sha256(original).hexdigest()
+    assert {record['inputFileSha256'] for record in records} == {original_digest}
+    assert 'inputFileSha256' not in out.read_text(encoding='utf-8')
+
+
+def test_cli_refuses_an_audit_when_the_fingerprint_is_missing(tmp_path, monkeypatch, capsys):
+    src = tmp_path / 'msa.txt'
+    src.write_text('Section 8.1 Liability is unlimited.\n', encoding='utf-8')
+    out = tmp_path / 'dash.html'
+
+    def fake_analyze(*_args, **_kwargs):
+        return {
+            'key_clauses_data': _CLAUSES,
+            'risk_assessment_data': _RISKS,
+            'recommended_actions_data': _ACTIONS,
+            'local_llm': {'model': 'mock', 'base_url': 'http://example', 'truncated': False},
+        }
+
+    monkeypatch.setattr('local_llm.__main__.analyze_contract', fake_analyze)
+    code = cli_main(['analyze', str(src), '-o', str(out), '--timeout', '5'])
+    assert code == 1
+    assert 'fingerprint' in capsys.readouterr().err
+    assert not out.exists()
+    assert not (tmp_path / 'dash.score-audit.jsonl').exists()
+    assert src.read_text(encoding='utf-8') == 'Section 8.1 Liability is unlimited.\n'
 
 
 def test_cli_analyze_missing_file_is_error():
     assert cli_main(['analyze', '/no/such/contract.txt']) == 1
+
+
+def test_cli_analyze_does_not_write_the_audit_through_a_symlink(tmp_path, standin):
+    src = tmp_path / 'msa.txt'
+    src.write_text('Section 8.1 Liability is capped at fees paid.', encoding='utf-8')
+    out = tmp_path / 'dash.html'
+    target = tmp_path / 'keep.txt'
+    target.write_text('keep\n', encoding='utf-8')
+    audit = tmp_path / 'dash.score-audit.jsonl'
+    audit.symlink_to(target)
+    code = cli_main([
+        'analyze', str(src), '-o', str(out),
+        '--base-url', standin, '--model', 'stand-in-model', '--timeout', '5',
+    ])
+    assert code == 1
+    assert not out.exists()
+    assert target.read_text(encoding='utf-8') == 'keep\n'
+    assert src.read_text(encoding='utf-8') == 'Section 8.1 Liability is capped at fees paid.'
