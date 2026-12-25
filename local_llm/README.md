@@ -7,5 +7,6 @@ same dashboard the Colab notebook produces. Stdlib only. Full guide:
 ```bash
 python -m local_llm ping
 python -m local_llm analyze contract.pdf -o dashboard.html
+python -m local_llm analyze contract.pdf -o dashboard.html --contract-type manufacturing
 python -m local_llm analyze contract.txt --provider ollama --model qwen2.5:32b
 ```

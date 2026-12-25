@@ -12,6 +12,7 @@ import os
 import sys
 
 from local_llm.client import LocalLLMError, list_models, resolve_endpoint
+from local_llm.extract import DEFAULT_MAX_CHARS
 from local_llm.pipeline import analyze_contract
 
 
@@ -59,6 +60,7 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
         api_key=args.api_key,
         timeout=args.timeout,
         max_chars=args.max_chars,
+        contract_type=args.contract_type,
     )
     info = state.get('local_llm') or {}
     if info.get('truncated'):
@@ -67,7 +69,8 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
     n_risks = len(state.get('risk_assessment_data') or [])
     n_actions = len(state.get('recommended_actions_data') or [])
     print(f'Local model ({info.get("model")} @ {info.get("base_url")}): '
-          f'{n_clauses} clauses, {n_risks} risks, {n_actions} actions.')
+          f'{n_clauses} clauses, {n_risks} risks, {n_actions} actions '
+          f'(playbook: {state.get("contract_type", "default")}).')
     if n_clauses == 0 and n_risks == 0:
         print('The model replied, but no structured clauses/risks were parsed. '
               'Try a stronger instruct model or check LM Studio logs.', file=sys.stderr)
@@ -110,8 +113,14 @@ def main(argv: list[str] | None = None) -> int:
     _add_endpoint_flags(ana)
     ana.add_argument('input', help='Path to a .pdf, .txt, or .md contract')
     ana.add_argument('-o', '--output', default='dashboard.html', help='Where to write the dashboard')
-    ana.add_argument('--max-chars', type=int, default=100_000,
-                     help='Truncate long contracts to this many characters')
+    ana.add_argument(
+        '--max-chars', type=int, default=DEFAULT_MAX_CHARS,
+        help=f'Truncate long contracts to this many characters (default {DEFAULT_MAX_CHARS})',
+    )
+    ana.add_argument(
+        '--contract-type', default=None,
+        help='Playbook to apply (e.g. manufacturing). Auto-detected from the text if omitted.',
+    )
     ana.set_defaults(func=_cmd_analyze)
 
     args = ap.parse_args(argv)

@@ -13,8 +13,12 @@ _PDF_HINT = (
     'or export the contract as a .txt file and pass that instead.'
 )
 
+# Long enough for a typical 40-page manufacturing MSA (~140k characters)
+# without silently dropping the last third. Pass a lower --max-chars to cap cost.
+DEFAULT_MAX_CHARS = 250_000
 
-def read_contract_snapshot(path: str, max_chars: int = 100_000) -> tuple[str, bool, str]:
+
+def read_contract_snapshot(path: str, max_chars: int = DEFAULT_MAX_CHARS) -> tuple[str, bool, str]:
     """Read the file once.
 
     Returns the text sent for analysis, whether that text was truncated, and
@@ -26,7 +30,7 @@ def read_contract_snapshot(path: str, max_chars: int = 100_000) -> tuple[str, bo
     return text, truncated, hashlib.sha256(raw).hexdigest()
 
 
-def read_contract(path: str, max_chars: int = 100_000) -> tuple[str, bool]:
+def read_contract(path: str, max_chars: int = DEFAULT_MAX_CHARS) -> tuple[str, bool]:
     """Return ``(text, truncated)``. Raises LocalLLMError on missing/unreadable files."""
     text, truncated, _digest = read_contract_snapshot(path, max_chars=max_chars)
     return text, truncated

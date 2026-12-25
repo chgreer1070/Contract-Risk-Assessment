@@ -21,7 +21,10 @@ from local_llm.client import (  # noqa: E402
     list_models,
     resolve_endpoint,
 )
-from local_llm.extract import read_contract  # noqa: E402
+from local_llm.extract import (
+    DEFAULT_MAX_CHARS,  # noqa: E402
+    read_contract,  # noqa: E402
+)
 from local_llm.parse import (  # noqa: E402
     actions_to_md,
     clauses_to_md,
@@ -29,7 +32,7 @@ from local_llm.parse import (  # noqa: E402
     extract_json_object,
     risks_to_md,
 )
-from local_llm.pipeline import analyze_contract  # noqa: E402
+from local_llm.pipeline import analyze_contract, infer_contract_type  # noqa: E402
 
 # --------------------------------------------------------------------------- #
 # Stand-in OpenAI-compatible server
@@ -448,3 +451,44 @@ def test_cli_analyze_does_not_write_the_audit_through_a_symlink(tmp_path, standi
     assert not out.exists()
     assert target.read_text(encoding='utf-8') == 'keep\n'
     assert src.read_text(encoding='utf-8') == 'Section 8.1 Liability is capped at fees paid.'
+
+
+def test_infer_contract_type_manufacturing_vs_default():
+    msa = 'MANUFACTURING SERVICES AGREEMENT\nThis Manufacturing Services Agreement is entered into...'
+    assert infer_contract_type(msa) == 'manufacturing'
+    assert infer_contract_type('SaaS Platform Services Agreement between Acme and CloudServe.') == 'default'
+    assert infer_contract_type('') == 'default'
+
+
+def test_analyze_contract_auto_selects_manufacturing_playbook(tmp_path, standin):
+    src = tmp_path / 'msa.txt'
+    src.write_text('MANUFACTURING SERVICES AGREEMENT\nSection 8.1 Liability is capped.')
+    state = analyze_contract(str(src), base_url=standin, model='stand-in-model', timeout=5)
+    assert state['contract_type'] == 'manufacturing'
+
+
+def test_analyze_contract_explicit_type_overrides_inference(tmp_path, standin):
+    src = tmp_path / 'msa.txt'
+    src.write_text('MANUFACTURING SERVICES AGREEMENT\nSection 8.1 Liability is capped.')
+    state = analyze_contract(
+        str(src), base_url=standin, model='stand-in-model', timeout=5,
+        contract_type='default',
+    )
+    assert state['contract_type'] == 'default'
+
+
+def test_cli_passes_contract_type(tmp_path, standin):
+    src = tmp_path / 'msa.txt'
+    src.write_text('Section 8.1 Liability is capped at fees paid.')
+    out = tmp_path / 'dash.html'
+    assert cli_main([
+        'analyze', str(src), '-o', str(out),
+        '--base-url', standin, '--model', 'stand-in-model', '--timeout', '5',
+        '--contract-type', 'manufacturing',
+    ]) == 0
+    html = out.read_text(encoding='utf-8')
+    assert '"playbookVersion": "2026-12-24"' in html
+
+
+def test_default_max_chars_covers_a_typical_msa():
+    assert DEFAULT_MAX_CHARS >= 140_000

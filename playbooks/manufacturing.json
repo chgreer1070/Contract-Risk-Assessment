@@ -1,0 +1,126 @@
+{
+  "version": "2026-12-24",
+  "appliesTo": ["manufacturing"],
+  "entries": [
+    {
+      "id": "minimum_revenue_commitment",
+      "match": ["minimum revenue", "amrc", "true-up", "true up", "annual minimum"],
+      "preferred": "Downside flexibility of at least 15% before any true-up; true-up limited to lost Gross Margin on the shortfall, not the full committed revenue; no true-up in a documented market-downturn year.",
+      "fallback": "Downside flexibility of 8-10%; true-up of lost Gross Margin only, with a yearly cap.",
+      "walkAway": "True-up of 100% of committed revenue, or a true-up with no downside flexibility.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "underutilization",
+      "match": ["underutilization", "idle-time", "idle time", "line-down", "line down"],
+      "preferred": "Underutilization fees only after a defined notice period, net of Flex's ability to reassign capacity, and capped per quarter.",
+      "fallback": "Quarterly underutilization fees with a documented calculation and a cure/forecast-revision window.",
+      "walkAway": "Open-ended underutilization charges with no notice, cap, or right to revise the forecast.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "liquidated_damages",
+      "match": ["liquidated damage", "late delivery", "confirmed delivery"],
+      "preferred": "Meaningful LDs for unexcused late delivery (at least 1% of the late PO per week, capped at 15-25% of the PO), with a short list of genuine force-majeure excuses.",
+      "fallback": "LDs capped at 100% of the late PO, with excuses limited to events outside the manufacturer's reasonable control.",
+      "walkAway": "No late-delivery remedy, or excuses so broad that LDs never apply in practice.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "payment_credit",
+      "match": ["credit limit", "letter of credit", "standby letter", "security interest", "prepayment"],
+      "preferred": "Objective, notice-based credit reviews; LoC/escrow capped at a defined exposure (e.g. 60-90 days of A/R plus identified inventory); no unilateral work-stop without a cure period.",
+      "fallback": "Credit reviews on reasonable notice; LoC sized to outstanding invoices plus confirmed inventory, with a 10-day cure before suspension.",
+      "walkAway": "Uncapped LoC/escrow equal to 'entire exposure' and a right to stop work immediately without cure.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "warranty",
+      "match": ["warranty", "workmanship", "repair or replace"],
+      "preferred": "Workmanship warranty of at least 24-36 months; defects from manufacturer process covered; sole-remedy language does not wipe out indemnity or LD rights.",
+      "fallback": "12-36 month workmanship warranty with repair/replace/refund, and a claim window of at least 30 days after expiry.",
+      "walkAway": "No workmanship warranty, or exclusions so broad that design, process, and materials defects all fall on the customer.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "auto_renewal",
+      "match": ["auto-renew", "automatically renew", "automatic renew", "non-renewal"],
+      "preferred": "Renewal only on written agreement, or auto-renewal with no more than 90 days' notice to opt out.",
+      "fallback": "Auto-renewal with at least 90-180 days' written notice to prevent renewal.",
+      "walkAway": "Multi-year auto-renewal that requires 12 months' notice to stop, locking in minimum-revenue exposure.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "assignment_subcontract",
+      "match": ["subcontract", "delegate", "assign"],
+      "preferred": "Neither party assigns manufacturing obligations without consent, not to be unreasonably withheld; named subcontractors only.",
+      "fallback": "Manufacturer may subcontract with notice and remains fully liable for subcontractors.",
+      "walkAway": "Unilateral right to assign or subcontract manufacturing with no remaining liability.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "force_majeure_allocation",
+      "match": ["force majeure", "allocate", "allocation"],
+      "preferred": "Fair allocation among customers at the same site, with a documented priority for the incumbent volume during the initial term.",
+      "fallback": "Equitable allocation plus prompt notice; no penalty on the customer for manufacturer-caused shortages.",
+      "walkAway": "Manufacturer may divert capacity to other customers with no notice or priority for existing volume.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "conditions_precedent",
+      "match": ["asset purchase", "apa", "closing date", "conditions precedent"],
+      "preferred": "If a related APA/close condition fails, surviving transitional terms (inventory, employees, IP) are spelled out; the MSA does not silently vanish.",
+      "fallback": "A void-if-APA-fails clause with a defined wind-down and payment for work already performed.",
+      "walkAway": "The entire MSA is automatically void on a related deal failing, with no wind-down.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "limitation_of_liability",
+      "match": ["liability", "limitation of liability"],
+      "preferred": "Cap at 12 months of fees; super-cap at 3x (or uncapped) for IP infringement and data breach; exclude indirect/consequential damages both ways.",
+      "fallback": "Cap up to 24 months of fees above $250K ACV; super-cap 2x for data.",
+      "walkAway": "Cap below 12 months of fees, or uncapped indirect damages running to you.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "indemnification",
+      "match": ["indemnif"],
+      "preferred": "Mutual and capped; explicit third-party IP-infringement carve-out.",
+      "fallback": "Cap tied to 12-24 months of fees; exclude indirect damages.",
+      "walkAway": "One-directional indemnity without an IP carve-out.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "data_protection",
+      "match": ["data protection", "data breach", "gdpr", "ccpa", "privacy"],
+      "preferred": "DPA with SCCs/IDTA as needed; 72-hour breach notification; audit rights and subprocessor controls.",
+      "fallback": "Defined breach windows and subprocessor controls.",
+      "walkAway": "No breach-notification obligation or no DPA.",
+      "mandatoryEscalation": true
+    },
+    {
+      "id": "termination",
+      "match": ["termination", "terminate"],
+      "preferred": "Termination for cause with a cure period; termination for convenience with notice.",
+      "fallback": "30-60 day notice for material uncured breach.",
+      "walkAway": "No termination rights, or termination-for-convenience only for the counterparty.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "confidentiality",
+      "match": ["confidential", "nda", "non-disclosure"],
+      "preferred": "Mutual confidentiality surviving 3 years post-termination, with defined remedies.",
+      "fallback": "Mutual confidentiality with a defined survival period.",
+      "walkAway": "One-sided or unlimited-duration confidentiality obligations running to you.",
+      "mandatoryEscalation": false
+    },
+    {
+      "id": "sla_performance",
+      "match": ["sla", "uptime", "service level", "performance"],
+      "preferred": "On-time delivery commitment with credits or LDs; capacity reserved to the forecast.",
+      "fallback": "Documented on-time metric with a defined remedy.",
+      "walkAway": "No delivery or capacity commitment and no remedy for misses.",
+      "mandatoryEscalation": false
+    }
+  ]
+}
