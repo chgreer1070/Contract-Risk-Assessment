@@ -107,7 +107,9 @@ These are exactly the CI jobs. Everything runs on CPU with no network or model.
 - **Accessibility:** interactive elements need labels/roles/keyboard support;
   status changes should use the existing `aria-live` `announce()`.
 - **Playbooks** are data, not code: add clause types in `playbooks/*.json` and
-  cover them with a golden case.
+  cover them with a golden case. Manufacturing MSAs use
+  `playbooks/manufacturing.json` (`--contract-type manufacturing`, or auto-detect
+  from the opening text on the local CLI).
 - **Calibration:** `generate_dashboard.py` applies a calibrator only if
   `calibration/calibrator.json` (or `$CONTRACT_RISK_CALIBRATOR`) exists. Never
   commit a calibrator fitted on the synthetic seed dataset.

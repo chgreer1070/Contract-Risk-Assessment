@@ -40,7 +40,7 @@ You do **not** need Hugging Face tokens, CUDA, Unsloth, or Colab.
 5. **Analyze a contract:**
 
    ```bash
-   python -m local_llm analyze "Flex - Palante - MSA.pdf" -o dashboard.html
+   python -m local_llm analyze "Flex - Palante - MSA.pdf" -o dashboard.html --contract-type manufacturing
    ```
 
    Or a text export:
@@ -82,7 +82,8 @@ Ollama's OpenAI-compatible URL is `http://127.0.0.1:11434/v1`.
 | `--base-url` / `CONTRACT_RISK_LLM_BASE_URL` | full API root, including `/v1` |
 | `--model` / `CONTRACT_RISK_LLM_MODEL` | model id (LM Studio often ignores this if only one model is loaded) |
 | `--timeout` | seconds to wait per model call (default 180) |
-| `--max-chars` | truncate very long contracts (default 100,000 characters) |
+| `--max-chars` | truncate very long contracts (default 250,000 characters — enough for a ~40-page MSA) |
+| `--contract-type` | playbook to apply (`manufacturing` or `default`). If omitted, a Manufacturing Services Agreement is detected from the opening text |
 
 ## What this path does *not* do
 
