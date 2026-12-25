@@ -7,7 +7,7 @@ from typing import Any
 
 from local_llm import prompts
 from local_llm.client import chat, resolve_endpoint
-from local_llm.extract import read_contract_snapshot
+from local_llm.extract import DEFAULT_MAX_CHARS, read_contract_snapshot
 from local_llm.parse import (
     actions_to_md,
     clauses_to_md,
@@ -17,6 +17,19 @@ from local_llm.parse import (
 )
 
 ChatFn = Callable[..., str]
+
+_MANUFACTURING_MARKERS = (
+    'manufacturing services agreement',
+    'manufacturing services',
+)
+
+
+def infer_contract_type(text: str) -> str:
+    """Pick a playbook from the opening of the contract; otherwise ``default``."""
+    hay = (text or '')[:8_000].lower()
+    if any(marker in hay for marker in _MANUFACTURING_MARKERS):
+        return 'manufacturing'
+    return 'default'
 
 
 def _ask(
@@ -42,7 +55,8 @@ def analyze_contract(
     model: str | None = None,
     api_key: str | None = None,
     timeout: float = 180.0,
-    max_chars: int = 100_000,
+    max_chars: int = DEFAULT_MAX_CHARS,
+    contract_type: str | None = None,
     chat_fn: ChatFn | None = None,
 ) -> dict[str, Any]:
     """Read a contract, call the local model four times, return dashboard state.
@@ -76,7 +90,7 @@ def analyze_contract(
         'recommended_actions': actions_to_md(actions) if actions else action_raw,
         'metadata': metadata,
         'contract_text': text,
-        'contract_type': 'default',
+        'contract_type': (contract_type or infer_contract_type(text)),
         'local_llm': {
             'provider': endpoint['provider'],
             'base_url': endpoint['base_url'],
