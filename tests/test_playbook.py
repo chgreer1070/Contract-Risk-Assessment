@@ -78,6 +78,38 @@ def test_apply_playbook_no_match_leaves_null_ref():
     assert risks[0]['band'] == 'Escalate'  # from score alone
 
 
+def test_load_playbook_manufacturing_has_msa_entries():
+    pb = load_playbook('manufacturing')
+    assert pb['version'] == '2026-12-24'
+    ids = {e['id'] for e in pb['entries']}
+    assert {
+        'minimum_revenue_commitment', 'underutilization', 'liquidated_damages',
+        'payment_credit', 'warranty', 'limitation_of_liability',
+    } <= ids
+
+
+def test_manufacturing_playbook_matches_msa_risks_that_default_misses():
+    mfg = load_playbook('manufacturing')
+    default = load_playbook('default')
+    min_rev = {'riskType': 'Minimum Revenue Commitment', 'clauseReference': 'SOW Section 16'}
+    under = {'riskType': 'Underutilization', 'clauseReference': 'Section 9'}
+    lds = {'riskType': 'Liquidated Damages', 'clauseReference': 'SOW Section 18'}
+    assert match_playbook_entry(min_rev, mfg)['id'] == 'minimum_revenue_commitment'
+    assert match_playbook_entry(under, mfg)['id'] == 'underutilization'
+    assert match_playbook_entry(lds, mfg)['id'] == 'liquidated_damages'
+    assert match_playbook_entry(min_rev, default) is None
+    assert match_playbook_entry(under, default) is None
+    assert match_playbook_entry(lds, default) is None
+
+
+def test_manufacturing_playbook_still_matches_liability():
+    pb = load_playbook('manufacturing')
+    hit = match_playbook_entry(
+        {'riskType': 'Limitation of Liability', 'clauseReference': 'Section 19.3'}, pb
+    )
+    assert hit['id'] == 'limitation_of_liability'
+
+
 def test_generated_data_exposes_playbook_version():
     html = generate_dashboard_html(
         {'key_clauses': '', 'risk_assessment_report': '', 'recommended_actions': ''}

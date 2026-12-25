@@ -1,0 +1,61 @@
+{
+  "name": "manufacturing_msa",
+  "id": "manufacturing_msa",
+  "state": {
+    "contract_type": "manufacturing",
+    "key_clauses_data": [
+      {
+        "clauseType": "Limitation of Liability",
+        "section": "Section 19.3",
+        "extractedClause": "A party's total liability is not to exceed 10% of the preceding 12 months revenues. During the first 12 months the Liability Cap is $15,000,000 USD.",
+        "summary": "Liability capped at 10% of trailing revenue, $15M in year one."
+      },
+      {
+        "clauseType": "Minimum Revenue Commitment",
+        "section": "SOW Section 16",
+        "extractedClause": "If annual revenue received by Flex was less than 95% of the Annual Minimum Revenue Commitment, Flex shall request a true-up and recover lost Gross Margin.",
+        "summary": "Yearly true-up of lost Gross Margin below the committed volume."
+      },
+      {
+        "clauseType": "Underutilization",
+        "section": "Section 9",
+        "extractedClause": "The SOW shall address underutilization fees to recover Line-Down, Idle-Time, Demand, or other Underutilization Costs where actual purchased volume is less than the forecast.",
+        "summary": "Customer pays underutilization fees when volume trails the forecast."
+      }
+    ],
+    "risk_assessment_data": [
+      {
+        "riskType": "Limitation of Liability",
+        "clauseReference": "Section 19.3",
+        "riskLevel": "High",
+        "likelihood": "Likely",
+        "potentialConsequence": "A large defect or recall can exceed the 10% trailing-revenue cap."
+      },
+      {
+        "riskType": "Minimum Revenue Commitment",
+        "clauseReference": "SOW Section 16",
+        "riskLevel": "High",
+        "likelihood": "Likely",
+        "potentialConsequence": "Customer owes lost Gross Margin each year if purchases fall below 95%/92% of the commitment."
+      },
+      {
+        "riskType": "Underutilization",
+        "clauseReference": "Section 9",
+        "riskLevel": "Medium",
+        "likelihood": "Possible",
+        "potentialConsequence": "Quarterly underutilization fees during a demand downturn."
+      }
+    ],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 3,
+    "weightedRiskScore": 8.0,
+    "allCitationsVerified": true,
+    "risks": [
+      {"clauseReference": "Section 19.3", "riskLevel": "High", "likelihood": "Likely", "score": 9, "band": "Walk"},
+      {"clauseReference": "SOW Section 16", "riskLevel": "High", "likelihood": "Likely", "score": 9, "band": "Walk"},
+      {"clauseReference": "Section 9", "riskLevel": "Medium", "likelihood": "Possible", "score": 5, "band": "Negotiate"}
+    ]
+  }
+}
