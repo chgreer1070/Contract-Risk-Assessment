@@ -273,6 +273,27 @@ Doable now, CPU-only, no model at runtime:
   unavailable paths, no panel on non-manufacturing), AC7 (existing
   `manufacturing_msa` scores/bands and audit counts unchanged), AC8 (five CI
   checks green).
+- **CRA-03 Manufacturer demand-commitment panel (implemented):** manufacturing
+  contracts only. `playbooks/manufacturing.json` version `2026-12-28-cra03`
+  adds top-level `demandCommitments` (forecast commitments, long-lead
+  components, rescheduling and order cancellation) while leaving the 15
+  `entries` and the entire `inventoryRecovery` object byte-identical (21 rules
+  total). `build_contract_data` reuses CRA-02 source selection / sentence
+  splitting, classifies exposure vs commitment with curly-apostrophe
+  normalization for matching only, and attaches `demandCommitments` to the
+  data island. `generate_dashboard_html` injects a static, HTML-escaped panel
+  titled "Forecast and order commitments — manufacturer view" after the
+  inventory panel and above the stats bar. Each manufacturer panel checks its
+  own playbook object independently. Does not change scores, bands, CRA-02,
+  CSP, the hashed inline script, or CRA-01 audit record counts. Acceptance
+  criteria: CRA-03-AC1 (playbook rules + version), AC2–AC4 (exposure /
+  protected / missing / mixed golden cases covering every exposure and
+  commitment variant), AC5 (five non-manufacturing / fallback / independence
+  cases), AC6 (regression on the prior 19 golden cases + `manufacturing_msa`
+  score 8.0 / Walk 9, Walk 9, Negotiate 5 + audit count), AC7 (panel, CSP /
+  inline-script SHA-256 identity, XSS escape, truncation, non-embedding),
+  AC8 (five CI checks green, axe-core on default template and
+  `cra03_demand_exposure`).
 
 Requires model/LLM infrastructure (not runnable on this CPU VM; specify + build behind a flag):
 - P-D **Typed LLM extraction + playbook-RAG scoring** with structured outputs and deterministic citation validation.

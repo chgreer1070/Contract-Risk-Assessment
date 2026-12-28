@@ -14,7 +14,7 @@
       "score": 9,
       "playbookVersion": "2026-08-01",
       "scorerVersion": "scorer-3x3-1",
-      "goldenManifestHash": "9c1f3a6900c0e99731fb1e134b50bce108619b168e7a163b1c0f36e0014bacb3",
+      "goldenManifestHash": "837c21fa9120bdfb9a61da9c8bf309bef0481b074f393124359f8182ec808e75",
       "inputFileSha256": "1843273fdb2e42effa81b7be238d1ce18be8fb4e91121e3f56b24ed084d84dee",
       "timestamp": "2026-11-16T00:00:00Z",
       "rule": {
@@ -32,7 +32,7 @@
       "score": 5,
       "playbookVersion": "2026-08-01",
       "scorerVersion": "scorer-3x3-1",
-      "goldenManifestHash": "9c1f3a6900c0e99731fb1e134b50bce108619b168e7a163b1c0f36e0014bacb3",
+      "goldenManifestHash": "837c21fa9120bdfb9a61da9c8bf309bef0481b074f393124359f8182ec808e75",
       "inputFileSha256": "1843273fdb2e42effa81b7be238d1ce18be8fb4e91121e3f56b24ed084d84dee",
       "timestamp": "2026-11-16T00:00:00Z",
       "rule": {
@@ -50,7 +50,7 @@
       "score": 2,
       "playbookVersion": "2026-08-01",
       "scorerVersion": "scorer-3x3-1",
-      "goldenManifestHash": "9c1f3a6900c0e99731fb1e134b50bce108619b168e7a163b1c0f36e0014bacb3",
+      "goldenManifestHash": "837c21fa9120bdfb9a61da9c8bf309bef0481b074f393124359f8182ec808e75",
       "inputFileSha256": "1843273fdb2e42effa81b7be238d1ce18be8fb4e91121e3f56b24ed084d84dee",
       "timestamp": "2026-11-16T00:00:00Z",
       "rule": {

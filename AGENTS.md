@@ -120,6 +120,20 @@ These are exactly the CI jobs. Everything runs on CPU with no network or model.
   byte-identical. Non-manufacturing dashboards get no panel. Golden fixtures:
   `cra02_inventory_exposure`, `cra02_inventory_protected`,
   `cra02_inventory_missing`, `cra02_inventory_mixed`.
+- **Demand commitments (CRA-03):** manufacturing dashboards only. The
+  `demandCommitments` object on `playbooks/manufacturing.json` (version
+  `2026-12-28-cra03`) drives a deterministic sentence screen for forecast
+  commitments, long-lead components, and rescheduling/order cancellation. It
+  reuses CRA-02 source selection and sentence splitting; curly apostrophes are
+  normalized for matching only. `generate_dashboard_html` injects a static
+  escaped panel titled "Forecast and order commitments — manufacturer view"
+  (`#demandCommitmentsPanel`) immediately after the inventory panel and above
+  the stats bar. Each manufacturer panel checks its own playbook object
+  independently. Does not change scores, bands, CRA-02, CSP, the hashed inline
+  script, or audit record counts. Golden fixtures: `cra03_demand_exposure`,
+  `cra03_demand_protected`, `cra03_demand_missing`, `cra03_demand_mixed`. The
+  axe-core CI script scans both the default template and a generated
+  `cra03_demand_exposure` dashboard.
 - **Calibration:** `generate_dashboard.py` applies a calibrator only if
   `calibration/calibrator.json` (or `$CONTRACT_RISK_CALIBRATOR`) exists. Never
   commit a calibrator fitted on the synthetic seed dataset.

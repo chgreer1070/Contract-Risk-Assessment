@@ -1,0 +1,41 @@
+{
+  "name": "cra03_demand_mixed",
+  "id": "cra03_demand_mixed",
+  "state": {
+    "contract_type": "manufacturing",
+    "contract_text": "This Manufacturing Services Agreement is synthetic test text only.\n\nThe forecast is binding for authorized buys.\nCustomer has no obligation under any forecast beyond planning.\n\nLong-lead components may be procured after written authorization; treatment of payment is unclear.\n\nCustomer shall pay cancellation charges when Customer reschedules firm orders unless Manufacturer agrees otherwise.",
+    "key_clauses_data": [],
+    "risk_assessment_data": [],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 0,
+    "weightedRiskScore": 0.0,
+    "demandCommitments": {
+      "unavailable": false,
+      "topics": [
+        {
+          "id": "forecast_commitment",
+          "title": "Forecast commitments",
+          "status": "Conflicting terms — review before signing",
+          "quoteLabels": ["Customer commitment", "Manufacturer exposure"],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "long_lead_components",
+          "title": "Long-lead components",
+          "status": "Needs review",
+          "quoteLabels": ["Needs review"],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "reschedule_cancellation",
+          "title": "Rescheduling and order cancellation",
+          "status": "Needs review",
+          "quoteLabels": ["Needs review"],
+          "hasProposedAsk": true
+        }
+      ]
+    }
+  }
+}

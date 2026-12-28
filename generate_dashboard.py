@@ -1234,6 +1234,362 @@ def inject_inventory_recovery_panel(page: str, data: dict) -> str:
     return page[:insert_at] + panel + page[insert_at:]
 
 
+# --- Manufacturer demand-commitment screening (CRA-03) -----------------------
+# Manufacturing contracts only. Deterministic sentence matching against the
+# playbook ``demandCommitments`` topics. Reuses CRA-02 source selection and
+# sentence splitting. Does not change scores, bands, CRA-02, or the audit.
+
+_DC_STATUS_NOT_FOUND = _IR_STATUS_NOT_FOUND
+_DC_STATUS_CONFLICTING = _IR_STATUS_CONFLICTING
+_DC_STATUS_EXPOSURE = _IR_STATUS_EXPOSURE
+_DC_STATUS_NEEDS_REVIEW = _IR_STATUS_NEEDS_REVIEW
+_DC_STATUS_COMMITMENT = _IR_STATUS_COMMITMENT
+_DC_LABEL_EXPOSURE = 'Manufacturer exposure'
+_DC_LABEL_COMMITMENT = 'Customer commitment'
+_DC_LABEL_NEEDS_REVIEW = 'Needs review'
+_DC_UNAVAILABLE = 'Forecast and order commitment check unavailable.'
+_DC_TRUNCATED = (
+    'Contract text was truncated; forecast, lead-time and rescheduling '
+    'terms may be in the unread portion.'
+)
+_DC_PANEL_FOOTER = _IR_PANEL_FOOTER
+_DC_PROPOSED_ASK_LABEL = _IR_PROPOSED_ASK_LABEL
+_DC_PANEL_TITLE = 'Forecast and order commitments — manufacturer view'
+
+_DC_EXPOSURE_PHRASES = {
+    'forecast_commitment': (
+        'forecast is non-binding',
+        'forecasts are non-binding',
+        'forecast is nonbinding',
+        'forecasts are nonbinding',
+        'forecast is not binding',
+        'forecasts are not binding',
+        'forecast shall not be binding',
+        'forecasts shall not be binding',
+        'forecast will not be binding',
+        'forecasts will not be binding',
+        'non-binding forecast',
+        'non-binding forecasts',
+        'forecasts are for planning purposes only',
+        'forecasts are provided for planning purposes only',
+        'forecasts are estimates only',
+        'Customer has no obligation',
+        'Manufacturer shall bear',
+    ),
+    'long_lead_components': (
+        'Manufacturer shall bear',
+        'Manufacturer will bear',
+        'Manufacturer must bear',
+        "at Manufacturer's own risk",
+        "at Manufacturer's sole risk",
+        'Customer has no obligation',
+        'Customer shall not reimburse',
+        'Customer will not reimburse',
+        'Customer shall not purchase',
+        'Customer will not purchase',
+        'Customer is not responsible',
+        'Customer shall not be responsible',
+    ),
+}
+_DC_RESCHEDULE_ACTION_PHRASES = (
+    'Customer may reschedule',
+    'Customer can reschedule',
+    'Customer may cancel',
+    'Customer can cancel',
+    'Customer may defer',
+    'Customer may postpone',
+)
+_DC_RESCHEDULE_QUALIFIER_PHRASES = (
+    'at any time',
+    'without charge',
+    'without penalty',
+    'without liability',
+    'without cost',
+    'for any reason',
+    'at its sole discretion',
+)
+_DC_FORECAST_BINDING_PHRASES = (
+    'forecast is binding',
+    'forecasts are binding',
+    'forecast shall be binding',
+    'forecasts shall be binding',
+    'forecast will be binding',
+    'forecasts will be binding',
+)
+_DC_COMMITMENT_RE = re.compile(
+    r'\bCustomer\s+(?:shall|will|must)\s+(?:purchase|pay|reimburse)\b',
+    re.I,
+)
+_DC_COMMITMENT_EXCLUSIONS = (
+    re.compile(r'\bunless\b', re.I),
+    re.compile(r'\bexcept\b', re.I),
+    re.compile(r'\bcapped\b', re.I),
+    re.compile(r'\bup\s+to\b', re.I),
+    re.compile(r'\bsubject\s+to\b', re.I),
+    re.compile(r'\bmay\b', re.I),
+    re.compile(r'\bif\b', re.I),
+    re.compile(r'\bprovided\s+that\b', re.I),
+    re.compile(r'\bnot\b', re.I),
+    re.compile(r'\bno\b', re.I),
+    re.compile(r'\bnever\b', re.I),
+)
+
+
+def _normalize_apostrophes(text):
+    """Map curly apostrophes to straight ones for CRA-03 matching only."""
+    return str(text or '').replace('\u2019', "'").replace('\u2018', "'")
+
+
+def _phrase_matches_dc(sentence, phrase):
+    """Whole-word phrase match with curly-apostrophe normalization (CRA-03)."""
+    return _phrase_matches(
+        _normalize_apostrophes(sentence),
+        _normalize_apostrophes(phrase),
+    )
+
+
+def _sentence_matches_dc_topic(sentence, topic):
+    """True when ``sentence`` matches a demand-commitment topic's match terms."""
+    groups = topic.get('matchAllGroups')
+    if groups:
+        return all(
+            any(_phrase_matches_dc(sentence, term) for term in group)
+            for group in groups
+            if group
+        )
+    terms = topic.get('match') or []
+    return any(_phrase_matches_dc(sentence, term) for term in terms)
+
+
+def _dc_has_exposure(sentence, topic_id):
+    """True when the sentence matches an exposure pattern for ``topic_id``."""
+    if topic_id == 'reschedule_cancellation':
+        if _phrase_matches_dc(sentence, 'Manufacturer shall bear'):
+            return True
+        has_action = any(
+            _phrase_matches_dc(sentence, phrase)
+            for phrase in _DC_RESCHEDULE_ACTION_PHRASES
+        )
+        has_qualifier = any(
+            _phrase_matches_dc(sentence, phrase)
+            for phrase in _DC_RESCHEDULE_QUALIFIER_PHRASES
+        )
+        return has_action and has_qualifier
+    phrases = _DC_EXPOSURE_PHRASES.get(topic_id) or ()
+    return any(_phrase_matches_dc(sentence, phrase) for phrase in phrases)
+
+
+def _dc_has_commitment(sentence, topic_id):
+    """True when the sentence matches a commitment pattern for ``topic_id``."""
+    match_text = _normalize_apostrophes(sentence)
+    if topic_id == 'forecast_commitment':
+        if any(
+            _phrase_matches_dc(sentence, phrase)
+            for phrase in _DC_FORECAST_BINDING_PHRASES
+        ):
+            return True
+    return _DC_COMMITMENT_RE.search(match_text) is not None
+
+
+def _dc_commitment_clean(sentence):
+    """True when a commitment sentence has none of the exclusion whole-words."""
+    match_text = _normalize_apostrophes(sentence)
+    return not any(pattern.search(match_text) for pattern in _DC_COMMITMENT_EXCLUSIONS)
+
+
+def _label_demand_sentence(sentence, topic_id):
+    """Assign a sentence label by the CRA-03 priority order for one topic."""
+    exposure = _dc_has_exposure(sentence, topic_id)
+    commitment = _dc_has_commitment(sentence, topic_id)
+    if exposure and commitment:
+        return _DC_LABEL_NEEDS_REVIEW
+    if exposure:
+        return _DC_LABEL_EXPOSURE
+    if commitment and _dc_commitment_clean(sentence):
+        return _DC_LABEL_COMMITMENT
+    return _DC_LABEL_NEEDS_REVIEW
+
+
+def _demand_topic_status(quotes):
+    """Derive topic status from quote labels by the CRA-03 priority order."""
+    if not quotes:
+        return _DC_STATUS_NOT_FOUND
+    labels = {q['label'] for q in quotes}
+    has_exposure = _DC_LABEL_EXPOSURE in labels
+    has_commit = _DC_LABEL_COMMITMENT in labels
+    has_review = _DC_LABEL_NEEDS_REVIEW in labels
+    if has_exposure and has_commit:
+        return _DC_STATUS_CONFLICTING
+    if has_exposure:
+        return _DC_STATUS_EXPOSURE
+    if has_review:
+        return _DC_STATUS_NEEDS_REVIEW
+    if labels == {_DC_LABEL_COMMITMENT}:
+        return _DC_STATUS_COMMITMENT
+    return _DC_STATUS_NEEDS_REVIEW
+
+
+def build_demand_commitments(state, playbook, clauses):
+    """Build the manufacturer demand-commitment screening object, or ``None``.
+
+    Only manufacturing contracts receive a result. A manufacturing contract
+    whose loaded playbook lacks ``demandCommitments`` returns an unavailable
+    marker. Non-manufacturing (or missing) ``contract_type`` returns ``None``.
+    Inventory recovery is checked independently.
+    """
+    if state.get('contract_type') != 'manufacturing':
+        return None
+
+    config = playbook.get('demandCommitments') if isinstance(playbook, dict) else None
+    local = state.get('local_llm') if isinstance(state.get('local_llm'), dict) else {}
+    truncated = local.get('truncated') is True
+
+    if not isinstance(config, dict) or not isinstance(config.get('topics'), list):
+        return {
+            'unavailable': True,
+            'message': _DC_UNAVAILABLE,
+            'truncatedWarning': truncated,
+        }
+
+    # Reuse CRA-02 source selection unchanged.
+    units, source_label, note = _inventory_recovery_source(state, clauses)
+    topics_out = []
+    for topic in config['topics']:
+        if not isinstance(topic, dict):
+            continue
+        topic_id = str(topic.get('id') or '')
+        quotes = []
+        seen = set()
+        for sentence, section in units:
+            if not _sentence_matches_dc_topic(sentence, topic):
+                continue
+            quote_text = _normalize_ws(sentence)
+            key = (quote_text.lower(), section)
+            if key in seen:
+                continue
+            seen.add(key)
+            quote = {
+                'text': quote_text,
+                'label': _label_demand_sentence(quote_text, topic_id),
+            }
+            if section:
+                quote['section'] = section
+            quotes.append(quote)
+        status = _demand_topic_status(quotes)
+        entry = {
+            'id': topic_id,
+            'title': str(topic.get('title') or ''),
+            'status': status,
+            'quotes': quotes,
+        }
+        if status != _DC_STATUS_COMMITMENT:
+            entry['proposedAsk'] = str(topic.get('proposedAsk') or '')
+        topics_out.append(entry)
+
+    result = {
+        'unavailable': False,
+        'topics': topics_out,
+        'truncatedWarning': truncated,
+    }
+    if source_label:
+        result['sourceLabel'] = source_label
+    if note:
+        result['note'] = note
+    return result
+
+
+def format_demand_commitments_panel(demand):
+    """Return escaped static HTML for the demand-commitments panel, or ``''``."""
+    if not demand:
+        return ''
+
+    parts = [
+        '<section id="demandCommitmentsPanel" class="card demand-commitments-panel" '
+        'aria-labelledby="demandCommitmentsHeading">',
+        f'<h2 class="section-title" id="demandCommitmentsHeading">'
+        f'{html.escape(_DC_PANEL_TITLE)}</h2>',
+    ]
+
+    if demand.get('truncatedWarning'):
+        parts.append(
+            f'<p class="demand-commitments-warning">'
+            f'{html.escape(_DC_TRUNCATED)}</p>'
+        )
+
+    if demand.get('unavailable'):
+        parts.append(
+            f'<p class="demand-commitments-note">'
+            f'{html.escape(demand.get("message") or _DC_UNAVAILABLE)}</p>'
+        )
+    else:
+        if demand.get('sourceLabel'):
+            parts.append(
+                f'<p class="demand-commitments-source">'
+                f'{html.escape(demand["sourceLabel"])}</p>'
+            )
+        if demand.get('note'):
+            parts.append(
+                f'<p class="demand-commitments-note">'
+                f'{html.escape(demand["note"])}</p>'
+            )
+        for topic in demand.get('topics') or []:
+            parts.append('<article class="demand-commitments-topic">')
+            parts.append(
+                f'<h3 class="demand-commitments-topic-title">'
+                f'{html.escape(topic.get("title") or "")}</h3>'
+            )
+            parts.append(
+                f'<p class="demand-commitments-status">'
+                f'{html.escape(topic.get("status") or "")}</p>'
+            )
+            for quote in topic.get('quotes') or []:
+                parts.append('<blockquote class="demand-commitments-quote">')
+                parts.append(
+                    f'<p class="demand-commitments-quote-text">'
+                    f'{html.escape(quote.get("text") or "")}</p>'
+                )
+                meta = html.escape(quote.get('label') or '')
+                section = quote.get('section') or ''
+                if section:
+                    meta = f'{meta} · {html.escape(section)}'
+                parts.append(
+                    f'<p class="demand-commitments-quote-label">{meta}</p>'
+                )
+                parts.append('</blockquote>')
+            ask = topic.get('proposedAsk')
+            if ask and topic.get('status') != _DC_STATUS_COMMITMENT:
+                parts.append(
+                    f'<p class="demand-commitments-ask">'
+                    f'<span class="demand-commitments-ask-label">'
+                    f'{html.escape(_DC_PROPOSED_ASK_LABEL)}</span>: '
+                    f'{html.escape(ask)}</p>'
+                )
+            parts.append('</article>')
+
+    parts.append(
+        f'<p class="demand-commitments-footer">'
+        f'{html.escape(_DC_PANEL_FOOTER)}</p>'
+    )
+    parts.append('</section>')
+    return ''.join(parts)
+
+
+def inject_demand_commitments_panel(page: str, data: dict) -> str:
+    """Insert the demand-commitments panel after inventory recovery, above stats.
+
+    Leaves the hashed inline script and CSP meta tag untouched. Non-manufacturing
+    dashboards (no ``demandCommitments`` on ``data``) are unchanged.
+    """
+    panel = format_demand_commitments_panel(data.get('demandCommitments'))
+    if not panel:
+        return page
+    stats_marker = '<section class="stats-bar" id="statsBar">'
+    index = page.find(stats_marker)
+    if index == -1:
+        raise ValueError('dashboard stats bar is missing')
+    return page[:index] + panel + page[index:]
+
+
 def build_contract_data(state):
     """Score and enrich a pipeline state into the dashboard data object.
 
@@ -1304,6 +1660,9 @@ def build_contract_data(state):
     inventory = build_inventory_recovery(state, playbook, clauses)
     if inventory is not None:
         data['inventoryRecovery'] = inventory
+    demand = build_demand_commitments(state, playbook, clauses)
+    if demand is not None:
+        data['demandCommitments'] = demand
     return data
 
 
@@ -1397,6 +1756,9 @@ def generate_dashboard_html(
     # Static HTML panel for manufacturing inventory recovery (CRA-02). Leaves
     # the CSP meta tag and hashed inline script byte-identical.
     result = inject_inventory_recovery_panel(result, data)
+    # Static HTML panel for manufacturing demand commitments (CRA-03), inserted
+    # after the inventory panel and above the stats bar.
+    result = inject_demand_commitments_panel(result, data)
 
     _record_dashboard_audit(
         state,

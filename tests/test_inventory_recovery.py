@@ -76,7 +76,8 @@ def test_ac1_manufacturing_playbook_inventory_recovery_rules():
     with open(MFG_PLAYBOOK, encoding='utf-8') as handle:
         on_disk = json.load(handle)
     pb = load_playbook('manufacturing')
-    assert pb['version'] == on_disk['version'] == '2026-12-28'
+    assert pb['version'] == on_disk['version'] == '2026-12-28-cra03'
+    assert pb['version'] != '2026-12-28'
     assert pb['version'] != '2026-12-24'
     assert len(pb['entries']) == 15
     assert [e['id'] for e in pb['entries']] == [e['id'] for e in on_disk['entries']]
@@ -222,8 +223,13 @@ def test_ac6_panel_on_manufacturing_dashboard_and_not_on_default():
 
 def test_ac6_protected_hides_proposed_ask():
     html = generate_dashboard_html(_load_case('cra02_inventory_protected')['state'])
-    assert 'Customer commitment stated' in html
-    assert 'Proposed ask — not from the contract' not in html
+    start = html.find('id="inventoryRecoveryPanel"')
+    assert start != -1
+    section_start = html.rfind('<section', 0, start)
+    section_end = html.find('</section>', start) + len('</section>')
+    panel = html[section_start:section_end]
+    assert 'Customer commitment stated' in panel
+    assert 'Proposed ask — not from the contract' not in panel
 
 
 def test_ac6_xss_escaped_in_panel_and_data_island():
