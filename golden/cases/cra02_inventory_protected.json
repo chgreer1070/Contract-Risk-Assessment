@@ -1,0 +1,41 @@
+{
+  "name": "cra02_inventory_protected",
+  "id": "cra02_inventory_protected",
+  "state": {
+    "contract_type": "manufacturing",
+    "contract_text": "This Manufacturing Services Agreement covers assembly services.\n\nCustomer shall purchase excess and obsolete inventory bought for its forecasts at Manufacturer's cost.\n\nCustomer will reimburse authorized NCNR component commitments and supplier cancellation charges.\n\nOn termination or cancellation, Customer must purchase finished goods, work in process and raw materials held for it.\n\nOther terms are unchanged.",
+    "key_clauses_data": [],
+    "risk_assessment_data": [],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 0,
+    "weightedRiskScore": 0.0,
+    "inventoryRecovery": {
+      "unavailable": false,
+      "topics": [
+        {
+          "id": "excess_obsolete",
+          "title": "Excess and obsolete inventory",
+          "status": "Customer commitment stated",
+          "quoteLabels": ["Customer commitment"],
+          "hasProposedAsk": false
+        },
+        {
+          "id": "ncnr",
+          "title": "NCNR components",
+          "status": "Customer commitment stated",
+          "quoteLabels": ["Customer commitment"],
+          "hasProposedAsk": false
+        },
+        {
+          "id": "inventory_at_exit",
+          "title": "Inventory at exit",
+          "status": "Customer commitment stated",
+          "quoteLabels": ["Customer commitment"],
+          "hasProposedAsk": false
+        }
+      ]
+    }
+  }
+}

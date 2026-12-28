@@ -110,6 +110,16 @@ These are exactly the CI jobs. Everything runs on CPU with no network or model.
   cover them with a golden case. Manufacturing MSAs use
   `playbooks/manufacturing.json` (`--contract-type manufacturing`, or auto-detect
   from the opening text on the local CLI).
+- **Inventory recovery (CRA-02):** manufacturing dashboards only. The
+  `inventoryRecovery` object on `playbooks/manufacturing.json` drives a
+  deterministic sentence screen in `build_contract_data` (excess/obsolete, NCNR,
+  inventory at exit). `generate_dashboard_html` injects a static escaped panel
+  titled "Inventory recovery — manufacturer view" above the stats bar. It does
+  not change scores, bands, the 3x3 matrix, or the score-audit schema (still one
+  audit record per scored risk). CSP meta and the hashed inline script stay
+  byte-identical. Non-manufacturing dashboards get no panel. Golden fixtures:
+  `cra02_inventory_exposure`, `cra02_inventory_protected`,
+  `cra02_inventory_missing`, `cra02_inventory_mixed`.
 - **Calibration:** `generate_dashboard.py` applies a calibrator only if
   `calibration/calibrator.json` (or `$CONTRACT_RISK_CALIBRATOR`) exists. Never
   commit a calibrator fitted on the synthetic seed dataset.

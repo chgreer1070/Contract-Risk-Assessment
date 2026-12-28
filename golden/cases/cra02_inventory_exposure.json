@@ -1,0 +1,41 @@
+{
+  "name": "cra02_inventory_exposure",
+  "id": "cra02_inventory_exposure",
+  "state": {
+    "contract_type": "manufacturing",
+    "contract_text": "This Manufacturing Services Agreement is between Manufacturer and Customer.\n\nCustomer has no obligation to purchase excess and obsolete inventory held by Manufacturer.\n\nCustomer shall not reimburse Manufacturer for NCNR component commitments.\n\nOn termination, Manufacturer shall bear the cost of all finished goods and raw materials inventory held for Customer.\n\nLiability is capped as set out elsewhere.",
+    "key_clauses_data": [],
+    "risk_assessment_data": [],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 0,
+    "weightedRiskScore": 0.0,
+    "inventoryRecovery": {
+      "unavailable": false,
+      "topics": [
+        {
+          "id": "excess_obsolete",
+          "title": "Excess and obsolete inventory",
+          "status": "Exposure — negotiate before signing",
+          "quoteLabels": ["Customer not responsible"],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "ncnr",
+          "title": "NCNR components",
+          "status": "Exposure — negotiate before signing",
+          "quoteLabels": ["Customer not responsible"],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "inventory_at_exit",
+          "title": "Inventory at exit",
+          "status": "Exposure — negotiate before signing",
+          "quoteLabels": ["Customer not responsible"],
+          "hasProposedAsk": true
+        }
+      ]
+    }
+  }
+}

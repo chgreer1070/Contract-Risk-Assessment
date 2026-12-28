@@ -80,12 +80,18 @@ def test_apply_playbook_no_match_leaves_null_ref():
 
 def test_load_playbook_manufacturing_has_msa_entries():
     pb = load_playbook('manufacturing')
-    assert pb['version'] == '2026-12-24'
+    assert pb['version'] == '2026-12-28'
+    assert pb['version'] != '2026-12-24'
     ids = {e['id'] for e in pb['entries']}
+    assert len(pb['entries']) == 15
     assert {
         'minimum_revenue_commitment', 'underutilization', 'liquidated_damages',
         'payment_credit', 'warranty', 'limitation_of_liability',
     } <= ids
+    ir = pb['inventoryRecovery']
+    assert [t['id'] for t in ir['topics']] == [
+        'excess_obsolete', 'ncnr', 'inventory_at_exit',
+    ]
 
 
 def test_manufacturing_playbook_matches_msa_risks_that_default_misses():
