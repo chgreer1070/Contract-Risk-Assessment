@@ -259,6 +259,20 @@ Doable now, CPU-only, no model at runtime:
 - P-A **Configurable playbook (deterministic)**: add `playbooks/<contractType>.json`; load in `generate_dashboard.py`; match by `clauseType`; record `playbookRef` + `band` + `mandatoryEscalation` on each risk; unit-test with pytest.
 - P-B **Reasoning next to score**: extend the risk record with `rationale` + `citations`; render them in the clause cards and the Top Priority Risks callout; add a deterministic citation-validity check (quoted span exists in the clause text) with tests.
 - P-C **Golden-dataset regression harness**: add `golden/*.json` (`state -> expected structured output`), a runner, and a CI job that fails on regression of the deterministic floors (schema validity, citation validity, band correctness). Extends the existing CI added in the quality/CI phase.
+- **CRA-02 Manufacturer inventory recovery panel (implemented):** manufacturing
+  contracts only. `playbooks/manufacturing.json` carries a top-level
+  `inventoryRecovery` object (three topics: excess/obsolete, NCNR, inventory at
+  exit) with match terms and proposed manufacturer asks. `build_contract_data`
+  classifies matching sentences from `contract_text` or extracted clauses and
+  attaches `inventoryRecovery` to the data island. `generate_dashboard_html`
+  injects a static, HTML-escaped panel above the stats bar. Does not change
+  scores, bands, the matrix, CSP, the hashed inline script, or CRA-01 audit
+  record counts. Acceptance criteria: CRA-02-AC1 (playbook rules + version bump
+  distinct from `2026-12-24`), AC2–AC5 (exposure / protected / missing / mixed
+  golden cases), AC6 (panel, CSP/script identity, XSS escape, truncation and
+  unavailable paths, no panel on non-manufacturing), AC7 (existing
+  `manufacturing_msa` scores/bands and audit counts unchanged), AC8 (five CI
+  checks green).
 
 Requires model/LLM infrastructure (not runnable on this CPU VM; specify + build behind a flag):
 - P-D **Typed LLM extraction + playbook-RAG scoring** with structured outputs and deterministic citation validation.

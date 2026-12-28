@@ -137,6 +137,67 @@
         /* ============================================
            Stats Bar
            ============================================ */
+        /* Inventory recovery panel (CRA-02; static HTML injected by Python) */
+        .inventory-recovery-panel {
+            grid-column: 1 / -1;
+        }
+        .inventory-recovery-panel .section-title {
+            margin-bottom: 0.75rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+        .inventory-recovery-source,
+        .inventory-recovery-note,
+        .inventory-recovery-warning,
+        .inventory-recovery-footer {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin: 0.4rem 0;
+        }
+        .inventory-recovery-warning {
+            color: var(--risk-medium-text);
+        }
+        .inventory-recovery-topic {
+            margin: 1rem 0;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+        }
+        .inventory-recovery-topic:first-of-type {
+            border-top: none;
+            padding-top: 0;
+        }
+        .inventory-recovery-topic-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin: 0 0 0.35rem;
+        }
+        .inventory-recovery-status {
+            font-weight: 600;
+            margin: 0 0 0.5rem;
+        }
+        .inventory-recovery-quote {
+            margin: 0.5rem 0;
+            padding: 0.6rem 0.85rem;
+            border-left: 3px solid var(--accent);
+            background: var(--bg-secondary, transparent);
+        }
+        .inventory-recovery-quote-text {
+            margin: 0 0 0.35rem;
+            font-size: 0.9rem;
+        }
+        .inventory-recovery-quote-label {
+            margin: 0;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+        .inventory-recovery-ask {
+            margin: 0.5rem 0 0;
+            font-size: 0.85rem;
+        }
+        .inventory-recovery-ask-label {
+            font-weight: 600;
+        }
+
         .stats-bar {
             grid-column: 1 / -1;
             display: flex;
@@ -790,7 +851,7 @@
   <div>
     <h1 style="font-size:1.8rem;font-weight:700;">Contract Risk Assessment Dashboard</h1>
     <p id="headerSubtitle" style="color:var(--text-secondary);font-size:0.9rem;"></p>
-    <p id="reproStamp" class="subtitle">Playbook version: 2026-08-01. Scorer version: scorer-3x3-1. Golden-set manifest hash: 99dfc377a1fbfa7ca9193b14b4342b5b10c69822647d46f69a445455249978ea.</p>
+    <p id="reproStamp" class="subtitle">Playbook version: 2026-08-01. Scorer version: scorer-3x3-1. Golden-set manifest hash: 9c1f3a6900c0e99731fb1e134b50bce108619b168e7a163b1c0f36e0014bacb3.</p>
   </div>
   <div style="display:flex;gap:0.5rem;align-items:center;">
     <button class="export-btn" id="exportBtn" title="Export / Print" aria-label="Export or print this dashboard as PDF">Export PDF</button>

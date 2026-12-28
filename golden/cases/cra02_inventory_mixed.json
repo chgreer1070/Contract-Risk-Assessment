@@ -1,0 +1,41 @@
+{
+  "name": "cra02_inventory_mixed",
+  "id": "cra02_inventory_mixed",
+  "state": {
+    "contract_type": "manufacturing",
+    "contract_text": "This Manufacturing Services Agreement is synthetic test text only.\n\nCustomer shall purchase excess inventory created for its forecast.\nCustomer has no obligation to buy obsolete inventory after twelve months.\n\nNCNR parts may be procured after written authorization; treatment of cancellation charges is unclear.\n\nUpon expiration of this Agreement the parties will discuss remaining work-in-process.",
+    "key_clauses_data": [],
+    "risk_assessment_data": [],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 0,
+    "weightedRiskScore": 0.0,
+    "inventoryRecovery": {
+      "unavailable": false,
+      "topics": [
+        {
+          "id": "excess_obsolete",
+          "title": "Excess and obsolete inventory",
+          "status": "Conflicting terms — review before signing",
+          "quoteLabels": ["Customer commitment", "Customer not responsible"],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "ncnr",
+          "title": "NCNR components",
+          "status": "Needs review",
+          "quoteLabels": ["Needs review"],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "inventory_at_exit",
+          "title": "Inventory at exit",
+          "status": "Needs review",
+          "quoteLabels": ["Needs review"],
+          "hasProposedAsk": true
+        }
+      ]
+    }
+  }
+}

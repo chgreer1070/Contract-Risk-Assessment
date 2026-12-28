@@ -911,6 +911,329 @@ def _build_timeline(metadata):
             for d, name, kind in events]
 
 
+# --- Manufacturer inventory recovery screening (CRA-02) -----------------------
+# Manufacturing contracts only. Deterministic sentence matching against the
+# playbook ``inventoryRecovery`` topics. Does not change scores, bands, or the
+# score-audit schema.
+
+_IR_STATUS_NOT_FOUND = 'Not found — check before signing'
+_IR_STATUS_CONFLICTING = 'Conflicting terms — review before signing'
+_IR_STATUS_EXPOSURE = 'Exposure — negotiate before signing'
+_IR_STATUS_NEEDS_REVIEW = 'Needs review'
+_IR_STATUS_COMMITMENT = 'Customer commitment stated'
+_IR_LABEL_NOT_RESPONSIBLE = 'Customer not responsible'
+_IR_LABEL_COMMITMENT = 'Customer commitment'
+_IR_LABEL_NEEDS_REVIEW = 'Needs review'
+_IR_SOURCE_CLAUSES = 'Based on extracted clauses only.'
+_IR_NO_TEXT = 'No contract text available.'
+_IR_UNAVAILABLE = 'Inventory recovery check unavailable.'
+_IR_TRUNCATED = (
+    'Contract text was truncated; inventory terms may be in the unread portion.'
+)
+_IR_PANEL_FOOTER = 'Screening only; not a legal approval.'
+_IR_PROPOSED_ASK_LABEL = 'Proposed ask — not from the contract'
+_IR_PANEL_TITLE = 'Inventory recovery — manufacturer view'
+
+_IR_NOT_RESPONSIBLE_RES = (
+    re.compile(r'\bCustomer\s+has\s+no\s+obligation\b', re.I),
+    re.compile(
+        r'\bCustomer\s+shall\s+not\s+(?:purchase|buy|pay|reimburse)\b', re.I
+    ),
+    re.compile(
+        r'\bCustomer\s+will\s+not\s+(?:purchase|buy|pay|reimburse)\b', re.I
+    ),
+    re.compile(
+        r'\bCustomer\s+shall\s+not\s+be\s+'
+        r'(?:required|obligated|responsible|liable)\b',
+        re.I,
+    ),
+    re.compile(
+        r'\bCustomer\s+is\s+not\s+(?:required|obligated|responsible|liable)\b',
+        re.I,
+    ),
+    re.compile(r'\bManufacturer\s+shall\s+bear\b', re.I),
+)
+_IR_COMMITMENT_RE = re.compile(
+    r'\bCustomer\s+(?:shall|will|must)\s+(?:purchase|buy|pay|reimburse)\b',
+    re.I,
+)
+_IR_COMMITMENT_EXCLUSIONS = (
+    re.compile(r'\bunless\b', re.I),
+    re.compile(r'\bexcept\b', re.I),
+    re.compile(r'\bcapped\b', re.I),
+    re.compile(r'\bup\s+to\b', re.I),
+    re.compile(r'\bsubject\s+to\b', re.I),
+    re.compile(r'\bmay\b', re.I),
+)
+
+
+def _normalize_ws(text):
+    """Collapse all whitespace runs (including newlines) to a single space."""
+    return re.sub(r'\s+', ' ', str(text or '')).strip()
+
+
+def _split_contract_sentences(text):
+    """Split contract text into sentences for inventory-recovery matching.
+
+    Single line breaks become spaces. Splits after ``.``, ``!``, or ``?`` when
+    followed by whitespace or the end of the text, and at blank lines.
+    """
+    if not text:
+        return []
+    # Preserve blank-line boundaries, then flatten single newlines to spaces.
+    chunks = re.split(r'\n\s*\n+', str(text))
+    sentences = []
+    for chunk in chunks:
+        flat = _normalize_ws(chunk.replace('\n', ' '))
+        if not flat:
+            continue
+        parts = re.split(r'(?<=[.!?])(?:\s+|$)', flat)
+        for part in parts:
+            sentence = _normalize_ws(part)
+            if sentence:
+                sentences.append(sentence)
+    return sentences
+
+
+def _phrase_matches(sentence, phrase):
+    """True when ``phrase`` appears as a whole word or phrase (case-insensitive)."""
+    phrase = str(phrase or '').strip()
+    if not phrase or not sentence:
+        return False
+    return re.search(
+        r'(?i)\b' + re.escape(phrase) + r'\b',
+        sentence,
+    ) is not None
+
+
+def _sentence_matches_topic(sentence, topic):
+    """True when ``sentence`` matches the topic's any-terms or both-groups rule."""
+    groups = topic.get('matchAllGroups')
+    if groups:
+        return all(
+            any(_phrase_matches(sentence, term) for term in group)
+            for group in groups
+            if group
+        )
+    terms = topic.get('match') or []
+    return any(_phrase_matches(sentence, term) for term in terms)
+
+
+def _label_inventory_sentence(sentence):
+    """Assign a sentence label by the CRA-02 priority order."""
+    if any(pattern.search(sentence) for pattern in _IR_NOT_RESPONSIBLE_RES):
+        return _IR_LABEL_NOT_RESPONSIBLE
+    if _IR_COMMITMENT_RE.search(sentence) and not any(
+        pattern.search(sentence) for pattern in _IR_COMMITMENT_EXCLUSIONS
+    ):
+        return _IR_LABEL_COMMITMENT
+    return _IR_LABEL_NEEDS_REVIEW
+
+
+def _topic_status(quotes):
+    """Derive topic status from quote labels by the CRA-02 priority order."""
+    if not quotes:
+        return _IR_STATUS_NOT_FOUND
+    labels = {q['label'] for q in quotes}
+    has_nr = _IR_LABEL_NOT_RESPONSIBLE in labels
+    has_commit = _IR_LABEL_COMMITMENT in labels
+    has_review = _IR_LABEL_NEEDS_REVIEW in labels
+    if has_nr and has_commit:
+        return _IR_STATUS_CONFLICTING
+    if has_nr:
+        return _IR_STATUS_EXPOSURE
+    if has_review:
+        return _IR_STATUS_NEEDS_REVIEW
+    if labels == {_IR_LABEL_COMMITMENT}:
+        return _IR_STATUS_COMMITMENT
+    return _IR_STATUS_NEEDS_REVIEW
+
+
+def _inventory_recovery_source(state, clauses):
+    """Return ``(text_units, source_label, note)`` for inventory matching.
+
+    ``text_units`` is a list of ``(sentence, section)`` pairs. ``note`` is set
+    when no usable text exists.
+    """
+    raw = state.get('contract_text')
+    if isinstance(raw, str) and raw.strip():
+        return [
+            (sentence, '')
+            for sentence in _split_contract_sentences(raw)
+        ], None, None
+
+    units = []
+    for clause in clauses or []:
+        extracted = clause.get('extractedClause') or ''
+        if not str(extracted).strip():
+            continue
+        section = str(clause.get('section') or '').strip()
+        for sentence in _split_contract_sentences(extracted):
+            units.append((sentence, section))
+    if units:
+        return units, _IR_SOURCE_CLAUSES, None
+    return [], None, _IR_NO_TEXT
+
+
+def build_inventory_recovery(state, playbook, clauses):
+    """Build the manufacturer inventory-recovery screening object, or ``None``.
+
+    Only manufacturing contracts receive a result. A manufacturing contract
+    whose loaded playbook lacks ``inventoryRecovery`` returns an unavailable
+    marker. Non-manufacturing (or missing) ``contract_type`` returns ``None``.
+    """
+    if state.get('contract_type') != 'manufacturing':
+        return None
+
+    config = playbook.get('inventoryRecovery') if isinstance(playbook, dict) else None
+    local = state.get('local_llm') if isinstance(state.get('local_llm'), dict) else {}
+    truncated = local.get('truncated') is True
+
+    if not isinstance(config, dict) or not isinstance(config.get('topics'), list):
+        return {
+            'unavailable': True,
+            'message': _IR_UNAVAILABLE,
+            'truncatedWarning': truncated,
+        }
+
+    units, source_label, note = _inventory_recovery_source(state, clauses)
+    topics_out = []
+    for topic in config['topics']:
+        if not isinstance(topic, dict):
+            continue
+        quotes = []
+        seen = set()
+        for sentence, section in units:
+            if not _sentence_matches_topic(sentence, topic):
+                continue
+            quote_text = _normalize_ws(sentence)
+            key = (quote_text.lower(), section)
+            if key in seen:
+                continue
+            seen.add(key)
+            quote = {
+                'text': quote_text,
+                'label': _label_inventory_sentence(quote_text),
+            }
+            if section:
+                quote['section'] = section
+            quotes.append(quote)
+        status = _topic_status(quotes)
+        entry = {
+            'id': str(topic.get('id') or ''),
+            'title': str(topic.get('title') or ''),
+            'status': status,
+            'quotes': quotes,
+        }
+        if status != _IR_STATUS_COMMITMENT:
+            entry['proposedAsk'] = str(topic.get('proposedAsk') or '')
+        topics_out.append(entry)
+
+    result = {
+        'unavailable': False,
+        'topics': topics_out,
+        'truncatedWarning': truncated,
+    }
+    if source_label:
+        result['sourceLabel'] = source_label
+    if note:
+        result['note'] = note
+    return result
+
+
+def format_inventory_recovery_panel(inventory):
+    """Return escaped static HTML for the inventory-recovery panel, or ``''``."""
+    if not inventory:
+        return ''
+
+    parts = [
+        '<section id="inventoryRecoveryPanel" class="card inventory-recovery-panel" '
+        'aria-labelledby="inventoryRecoveryHeading">',
+        f'<h2 class="section-title" id="inventoryRecoveryHeading">'
+        f'{html.escape(_IR_PANEL_TITLE)}</h2>',
+    ]
+
+    if inventory.get('truncatedWarning'):
+        parts.append(
+            f'<p class="inventory-recovery-warning">'
+            f'{html.escape(_IR_TRUNCATED)}</p>'
+        )
+
+    if inventory.get('unavailable'):
+        parts.append(
+            f'<p class="inventory-recovery-note">'
+            f'{html.escape(inventory.get("message") or _IR_UNAVAILABLE)}</p>'
+        )
+    else:
+        if inventory.get('sourceLabel'):
+            parts.append(
+                f'<p class="inventory-recovery-source">'
+                f'{html.escape(inventory["sourceLabel"])}</p>'
+            )
+        if inventory.get('note'):
+            parts.append(
+                f'<p class="inventory-recovery-note">'
+                f'{html.escape(inventory["note"])}</p>'
+            )
+        for topic in inventory.get('topics') or []:
+            parts.append('<article class="inventory-recovery-topic">')
+            parts.append(
+                f'<h3 class="inventory-recovery-topic-title">'
+                f'{html.escape(topic.get("title") or "")}</h3>'
+            )
+            parts.append(
+                f'<p class="inventory-recovery-status">'
+                f'{html.escape(topic.get("status") or "")}</p>'
+            )
+            for quote in topic.get('quotes') or []:
+                parts.append('<blockquote class="inventory-recovery-quote">')
+                parts.append(
+                    f'<p class="inventory-recovery-quote-text">'
+                    f'{html.escape(quote.get("text") or "")}</p>'
+                )
+                meta = html.escape(quote.get('label') or '')
+                section = quote.get('section') or ''
+                if section:
+                    meta = f'{meta} · {html.escape(section)}'
+                parts.append(
+                    f'<p class="inventory-recovery-quote-label">{meta}</p>'
+                )
+                parts.append('</blockquote>')
+            ask = topic.get('proposedAsk')
+            if ask and topic.get('status') != _IR_STATUS_COMMITMENT:
+                parts.append(
+                    f'<p class="inventory-recovery-ask">'
+                    f'<span class="inventory-recovery-ask-label">'
+                    f'{html.escape(_IR_PROPOSED_ASK_LABEL)}</span>: '
+                    f'{html.escape(ask)}</p>'
+                )
+            parts.append('</article>')
+
+    parts.append(
+        f'<p class="inventory-recovery-footer">'
+        f'{html.escape(_IR_PANEL_FOOTER)}</p>'
+    )
+    parts.append('</section>')
+    return ''.join(parts)
+
+
+def inject_inventory_recovery_panel(page: str, data: dict) -> str:
+    """Insert the inventory-recovery panel at the top of ``<main class="dashboard">``.
+
+    Leaves the hashed inline script and CSP meta tag untouched. Non-manufacturing
+    dashboards (no ``inventoryRecovery`` on ``data``) are unchanged.
+    """
+    panel = format_inventory_recovery_panel(data.get('inventoryRecovery'))
+    if not panel:
+        return page
+    marker = '<main class="dashboard">'
+    index = page.find(marker)
+    if index == -1:
+        raise ValueError('dashboard main element is missing')
+    insert_at = index + len(marker)
+    return page[:insert_at] + panel + page[insert_at:]
+
+
 def build_contract_data(state):
     """Score and enrich a pipeline state into the dashboard data object.
 
@@ -959,7 +1282,7 @@ def build_contract_data(state):
     metadata = _build_metadata(state)
     timeline = _build_timeline(metadata)
 
-    return {
+    data = {
         'metadata': metadata,
         'keyClauses': clauses,
         'riskAssessment': risks,
@@ -978,6 +1301,10 @@ def build_contract_data(state):
         'playbookVersion': playbook.get('version', 'builtin'),
         'reliability': reliability,
     }
+    inventory = build_inventory_recovery(state, playbook, clauses)
+    if inventory is not None:
+        data['inventoryRecovery'] = inventory
+    return data
 
 
 def generate_dashboard_html(
@@ -1067,6 +1394,9 @@ def generate_dashboard_html(
     # change to the golden cases or the playbook must not make those disagree.
     fields = reproducibility_fields(data, cases_dir)
     result = inject_reproducibility_stamp(result, fields)
+    # Static HTML panel for manufacturing inventory recovery (CRA-02). Leaves
+    # the CSP meta tag and hashed inline script byte-identical.
+    result = inject_inventory_recovery_panel(result, data)
 
     _record_dashboard_audit(
         state,

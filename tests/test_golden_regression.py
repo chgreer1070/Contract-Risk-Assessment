@@ -91,6 +91,36 @@ def test_golden_case(path):
                     f"{case['name']} [{er['clauseReference']}] {key}: {r[key]} != {er[key]}"
                 )
 
+    # CRA-02 inventory-recovery screening (manufacturing fixtures only).
+    if 'inventoryRecovery' in exp:
+        got = data.get('inventoryRecovery')
+        assert got is not None, f"{case['name']}: expected inventoryRecovery on data"
+        want = exp['inventoryRecovery']
+        assert got.get('unavailable') is want.get('unavailable')
+        if want.get('unavailable'):
+            assert got.get('message')
+        else:
+            assert len(got.get('topics') or []) == len(want.get('topics') or [])
+            for actual, expected in zip(got['topics'], want['topics'], strict=True):
+                assert actual['id'] == expected['id']
+                assert actual['title'] == expected['title']
+                assert actual['status'] == expected['status'], (
+                    f"{case['name']} [{expected['id']}] status: "
+                    f"{actual['status']!r} != {expected['status']!r}"
+                )
+                labels = [q['label'] for q in actual.get('quotes') or []]
+                if 'quoteLabels' in expected:
+                    assert sorted(labels) == sorted(expected['quoteLabels']), (
+                        f"{case['name']} [{expected['id']}] labels: "
+                        f"{labels!r} != {expected['quoteLabels']!r}"
+                    )
+                if 'hasProposedAsk' in expected:
+                    has_ask = bool(actual.get('proposedAsk'))
+                    assert has_ask is expected['hasProposedAsk'], (
+                        f"{case['name']} [{expected['id']}] proposedAsk present="
+                        f"{has_ask} expected {expected['hasProposedAsk']}"
+                    )
+
     if case.get('comparePhraseRemoval'):
         risks = data['riskAssessment']
         assert len(risks) >= 2, f"{case['name']}: phrase-removal pair needs two risks"

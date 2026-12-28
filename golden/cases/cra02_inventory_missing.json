@@ -1,0 +1,41 @@
+{
+  "name": "cra02_inventory_missing",
+  "id": "cra02_inventory_missing",
+  "state": {
+    "contract_type": "manufacturing",
+    "contract_text": "This Manufacturing Services Agreement covers assembly and test services.\n\nThe parties agree on delivery schedules and quality metrics only.\n\nNo materials liability terms are stated in this summary.",
+    "key_clauses_data": [],
+    "risk_assessment_data": [],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 0,
+    "weightedRiskScore": 0.0,
+    "inventoryRecovery": {
+      "unavailable": false,
+      "topics": [
+        {
+          "id": "excess_obsolete",
+          "title": "Excess and obsolete inventory",
+          "status": "Not found — check before signing",
+          "quoteLabels": [],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "ncnr",
+          "title": "NCNR components",
+          "status": "Not found — check before signing",
+          "quoteLabels": [],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "inventory_at_exit",
+          "title": "Inventory at exit",
+          "status": "Not found — check before signing",
+          "quoteLabels": [],
+          "hasProposedAsk": true
+        }
+      ]
+    }
+  }
+}

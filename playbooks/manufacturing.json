@@ -1,6 +1,62 @@
 {
-  "version": "2026-12-24",
+  "version": "2026-12-28",
   "appliesTo": ["manufacturing"],
+  "inventoryRecovery": {
+    "topics": [
+      {
+        "id": "excess_obsolete",
+        "title": "Excess and obsolete inventory",
+        "match": [
+          "excess and obsolete",
+          "excess or obsolete",
+          "excess inventory",
+          "obsolete inventory",
+          "excess materials",
+          "obsolete materials",
+          "E&O"
+        ],
+        "proposedAsk": "Customer purchases excess and obsolete inventory bought for its forecasts and orders at Manufacturer's cost."
+      },
+      {
+        "id": "ncnr",
+        "title": "NCNR components",
+        "match": [
+          "NCNR",
+          "non-cancellable",
+          "noncancellable",
+          "non-cancelable",
+          "noncancelable",
+          "non-returnable",
+          "nonreturnable"
+        ],
+        "proposedAsk": "Customer reimburses authorized NCNR component commitments and supplier cancellation charges."
+      },
+      {
+        "id": "inventory_at_exit",
+        "title": "Inventory at exit",
+        "matchAllGroups": [
+          [
+            "termination",
+            "terminate",
+            "terminated",
+            "cancellation",
+            "cancelled",
+            "canceled",
+            "expiration"
+          ],
+          [
+            "inventory",
+            "work in process",
+            "work-in-process",
+            "WIP",
+            "raw materials",
+            "finished goods"
+          ]
+        ],
+        "proposedAsk": "On termination or cancellation, Customer purchases finished goods, work in process and raw materials held for it."
+      }
+    ]
+  },
   "entries": [
     {
       "id": "minimum_revenue_commitment",
