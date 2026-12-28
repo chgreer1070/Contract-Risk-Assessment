@@ -1658,6 +1658,7 @@ _PP_EXPOSURE_PHRASES = {
     'component_cost_change': (
         'fixed price',
         'fixed prices',
+        'fixed pricing',
         'firm price',
         'firm prices',
         'prices are fixed',
@@ -1753,6 +1754,20 @@ _PP_COST_CHANGE_SCOPE_RE = re.compile(
     r')',
     re.I,
 )
+# ``Manufacturer may adjust/increase`` is protection only when the verb
+# targets prices, pricing, charges, or costs — not delivery schedules.
+_PP_MANUFACTURER_ADJUST_PROTECTION = (
+    'Manufacturer may adjust',
+    'Manufacturer may increase',
+)
+_PP_PRICE_ADJUST_SCOPE_RE = re.compile(
+    r'\b(?:adjust(?:s|ed|ing)?|increas(?:e|es|ed|ing)|revis(?:e|es|ed|ing)|'
+    r'pass(?:es|ed|ing)?[\s-]+through)\s+'
+    r'(?:(?:the|any|all|its|their|documented|applicable|component|material|'
+    r'unit|contract)\s+){0,4}'
+    r'(?:prices?|pricing|charges?|costs?)\b',
+    re.I,
+)
 _PP_TARIFF_SCOPE_RE = re.compile(
     r'\b(?:tariffs?|dut(?:y|ies)|customs|import\s+tax(?:es)?|'
     r'trade\s+remed(?:y|ies)|trade\s+charges?)\b',
@@ -1761,6 +1776,19 @@ _PP_TARIFF_SCOPE_RE = re.compile(
 _PP_INTEREST_PROTECTION = (
     'interest on late',
     'late payment interest',
+)
+# Duration / timing phrases count as payment protection only when the same
+# clause imposes a payment obligation, not a dispute or notice deadline.
+_PP_TIMING_DURATION_PROTECTION = frozenset({
+    'thirty (30) days',
+    'forty-five (45) days',
+    'in advance',
+    'upon shipment',
+})
+_PP_PAYMENT_OBLIGATION_RE = re.compile(
+    r'\b(?:pay|pays|paid|payable|payment|payments|due|'
+    r'remit|remits|remitted|remittance)\b',
+    re.I,
 )
 _PP_INTEREST_WAIVER_RES = (
     re.compile(r'\bwaiv(?:e|ed|es|er|ing)\b', re.I),
@@ -1880,13 +1908,21 @@ def _pp_payment_right_negated(sentence):
 def _pp_has_exposure(sentence, topic_id):
     """True when the sentence matches an exposure pattern for ``topic_id``."""
     phrases = _PP_EXPOSURE_PHRASES.get(topic_id) or ()
-    if topic_id == 'payment_timing' and _pp_payment_right_negated(sentence):
-        return any(
-            _phrase_matches_pp(sentence, phrase)
-            and phrase not in _PP_PAYMENT_RIGHT_EXPOSURE
-            for phrase in phrases
-        )
-    return any(_phrase_matches_pp(sentence, phrase) for phrase in phrases)
+    if topic_id != 'payment_timing':
+        return any(_phrase_matches_pp(sentence, phrase) for phrase in phrases)
+    clauses = _pp_clauses(sentence)
+    for phrase in phrases:
+        if phrase in _PP_PAYMENT_RIGHT_EXPOSURE:
+            if any(
+                _phrase_matches_pp(clause, phrase)
+                and not _pp_payment_right_negated(clause)
+                for clause in clauses
+            ):
+                return True
+            continue
+        if _phrase_matches_pp(sentence, phrase):
+            return True
+    return False
 
 
 def _pp_clauses(sentence):
@@ -1918,11 +1954,19 @@ def _pp_has_protection(sentence, topic_id):
     """
     phrases = _PP_PROTECTION_PHRASES.get(topic_id) or ()
     if topic_id == 'payment_timing':
+        clauses = _pp_clauses(sentence)
         for phrase in phrases:
             if not _phrase_matches_pp(sentence, phrase):
                 continue
             if phrase in _PP_INTEREST_PROTECTION and _pp_interest_waived(sentence):
                 continue
+            if phrase in _PP_TIMING_DURATION_PROTECTION:
+                if not any(
+                    _phrase_matches_pp(clause, phrase)
+                    and _PP_PAYMENT_OBLIGATION_RE.search(clause)
+                    for clause in clauses
+                ):
+                    continue
             return True
         return False
 
@@ -1949,6 +1993,17 @@ def _pp_has_protection(sentence, topic_id):
             ):
                 return True
             continue
+        if (
+            topic_id == 'component_cost_change'
+            and phrase in _PP_MANUFACTURER_ADJUST_PROTECTION
+        ):
+            if any(
+                _phrase_matches_pp(clause, phrase)
+                and _PP_PRICE_ADJUST_SCOPE_RE.search(clause)
+                for clause in clauses
+            ):
+                return True
+            continue
         return True
     return False
 
@@ -1964,11 +2019,15 @@ def _label_pricing_sentence(sentence, topic_id):
     exposure = _pp_has_exposure(sentence, topic_id)
     protection = _pp_has_protection(sentence, topic_id)
     # A prohibited withhold / set-off right protects Manufacturer; do not let
-    # the bare ``no`` exclusion turn that into Needs review.
+    # the bare ``no`` exclusion turn that into Needs review. Negation is
+    # clause-scoped so a later un-negated withhold still counts as exposure.
     if (
         topic_id == 'payment_timing'
-        and _pp_payment_right_negated(sentence)
         and not exposure
+        and any(
+            _pp_payment_right_negated(clause)
+            for clause in _pp_clauses(sentence)
+        )
     ):
         return _PP_LABEL_COMMITMENT
     if exposure and protection:

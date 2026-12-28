@@ -144,6 +144,12 @@ def test_ac1_manufacturing_playbook_pricing_payment_rules():
         'component price', 'component prices', 'material cost',
         'material costs', 'component cost', 'component costs',
         'raw material', 'raw materials',
+        'fixed price', 'fixed prices', 'fixed pricing',
+        'firm price', 'firm prices',
+        'prices are fixed', 'prices shall remain fixed',
+        'prices will remain fixed', 'no price increase',
+        'no price increases', 'shall not increase prices',
+        'may not increase prices',
     ]
     assert topics[0]['proposedAsk'] == (
         'Manufacturer may adjust prices for documented increases in '
@@ -479,6 +485,69 @@ def test_customer_shall_bear_all_taxes_and_duties_is_commitment():
     assert tariffs['status'] == 'Customer commitment stated'
     assert tariffs['quotes'][0]['label'] == 'Customer commitment'
     assert 'proposedAsk' not in tariffs
+
+
+def test_dispute_deadline_is_not_payment_protection():
+    sentence = (
+        'Customer may dispute an invoice within thirty (30) days of the '
+        'invoice date.'
+    )
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['pricingPayment']['topics'][2]
+    assert topic['status'] != 'Customer commitment stated'
+    assert all(q['label'] != 'Customer commitment' for q in topic['quotes'])
+    assert topic.get('proposedAsk')
+
+
+def test_adjust_delivery_schedules_is_not_cost_protection():
+    sentence = (
+        'Manufacturer may adjust delivery schedules following material '
+        'cost increases.'
+    )
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['pricingPayment']['topics'][0]
+    assert topic['status'] != 'Customer commitment stated'
+    assert all(q['label'] != 'Customer commitment' for q in topic['quotes'])
+    assert topic.get('proposedAsk')
+
+
+def test_standalone_fixed_price_clause_is_component_cost_exposure():
+    text = (
+        'Customer shall bear documented material cost increases. '
+        'Prices shall remain fixed for the term.'
+    )
+    data = build_contract_data(_empty_mfg_state(contract_text=text))
+    topic = data['pricingPayment']['topics'][0]
+    assert topic['status'] == 'Conflicting terms — review before signing'
+    labels = {q['text']: q['label'] for q in topic['quotes']}
+    assert labels['Customer shall bear documented material cost increases.'] == (
+        'Customer commitment'
+    )
+    assert labels['Prices shall remain fixed for the term.'] == (
+        'Manufacturer exposure'
+    )
+    assert topic.get('proposedAsk')
+
+
+def test_fixed_pricing_for_the_term_is_component_cost_exposure():
+    sentence = 'The contract uses fixed pricing for the term.'
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['pricingPayment']['topics'][0]
+    assert topic['status'] == 'Exposure — negotiate before signing'
+    assert topic['quotes'][0]['label'] == 'Manufacturer exposure'
+    assert topic.get('proposedAsk')
+
+
+def test_negated_setoff_plus_withhold_keeps_payment_exposure():
+    sentence = (
+        'Customer shall have no right of set-off, but Customer may withhold '
+        'payment of disputed amounts.'
+    )
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['pricingPayment']['topics'][2]
+    assert topic['status'] == 'Exposure — negotiate before signing'
+    assert topic['quotes'][0]['label'] == 'Manufacturer exposure'
+    assert topic.get('proposedAsk')
 
 
 # --- CRA-04-AC5: non-manufacturing / fallback / independence ----------------

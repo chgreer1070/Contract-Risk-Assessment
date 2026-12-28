@@ -138,7 +138,19 @@
           "component cost",
           "component costs",
           "raw material",
-          "raw materials"
+          "raw materials",
+          "fixed price",
+          "fixed prices",
+          "fixed pricing",
+          "firm price",
+          "firm prices",
+          "prices are fixed",
+          "prices shall remain fixed",
+          "prices will remain fixed",
+          "no price increase",
+          "no price increases",
+          "shall not increase prices",
+          "may not increase prices"
         ],
         "proposedAsk": "Manufacturer may adjust prices for documented increases in component, material, labor or freight costs, on written notice, without a cap that leaves the increase with Manufacturer."
       },
