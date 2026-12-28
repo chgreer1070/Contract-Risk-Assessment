@@ -1771,6 +1771,66 @@ _PP_INTEREST_WAIVER_RES = (
     re.compile(r'\bdoes\s+not\s+accrue\s+interest\b', re.I),
     re.compile(r'\bno\s+interest\b', re.I),
 )
+# Withhold / set-off exposure phrases; negated rights are not exposure.
+_PP_PAYMENT_RIGHT_EXPOSURE = frozenset({
+    'may withhold',
+    'may set off',
+    'may offset',
+    'right to set off',
+    'right of set-off',
+    'may deduct',
+    'right to deduct',
+    'right of deduction',
+    'withhold payment',
+    'withholds payment',
+    'withheld payment',
+    'set off',
+    'set-off',
+    'right to offset',
+    'right of offset',
+})
+_PP_PAYMENT_RIGHT_NEGATION_RES = (
+    re.compile(
+        r'\bno\s+right\s+(?:of|to)\s+'
+        r'(?:set[\s-]?off|offset|withhold(?:ing)?|deduct(?:ion)?s?)\b',
+        re.I,
+    ),
+    re.compile(
+        r'\bshall\s+(?:have\s+)?no\s+right\s+(?:of|to)\s+'
+        r'(?:set[\s-]?off|offset|withhold(?:ing)?|deduct(?:ion)?s?)\b',
+        re.I,
+    ),
+    re.compile(
+        r'\bwithout\s+(?:a\s+|any\s+)?'
+        r'(?:right\s+(?:of|to)\s+)?'
+        r'(?:set[\s-]?off|offset|withholding)\b',
+        re.I,
+    ),
+    re.compile(
+        r'\b(?:may|shall|will|must)\s+not\s+'
+        r'(?:withhold|set[\s-]?off|offset|deduct)\b',
+        re.I,
+    ),
+    re.compile(
+        r'\bnot\s+(?:be\s+)?'
+        r'(?:entitled|permitted|allowed)\s+to\s+'
+        r'(?:withhold|set[\s-]?off|offset|deduct)\b',
+        re.I,
+    ),
+)
+# Bare ``and`` / ``or`` / ``but`` splits only when a new obligation subject
+# follows, so ``taxes and duties`` stays one clause while
+# ``..., and Manufacturer shall bear tariffs`` still splits.
+# Keep the capital-letter subject lookahead case-sensitive; only the
+# conjunction and modal words are case-insensitive.
+_PP_CLAUSE_SPLIT_RE = re.compile(
+    r'\s*(?:'
+    r';+'
+    r'|,\s*(?i:and|or|but)\b'
+    r'|\b(?i:and|or|but)\s+(?=[A-Z][\w\'-]*(?:\s+[A-Z][\w\'-]*)*\s+'
+    r'(?i:shall|will|may|must|is|are|has|have)\b)'
+    r')\s*',
+)
 # CRA-04 uses ``may not`` (not bare ``may``) so ``Manufacturer may adjust``
 # remains a clean customer-commitment protection hit.
 _PP_COMMITMENT_EXCLUSIONS = (
@@ -1809,26 +1869,37 @@ def _sentence_matches_pp_topic(sentence, topic):
     return any(_phrase_matches_pp(sentence, term) for term in terms)
 
 
+def _pp_payment_right_negated(sentence):
+    """True when withhold / set-off / offset / deduction rights are negated."""
+    match_text = _normalize_apostrophes(sentence)
+    return any(
+        pattern.search(match_text) for pattern in _PP_PAYMENT_RIGHT_NEGATION_RES
+    )
+
+
 def _pp_has_exposure(sentence, topic_id):
     """True when the sentence matches an exposure pattern for ``topic_id``."""
     phrases = _PP_EXPOSURE_PHRASES.get(topic_id) or ()
+    if topic_id == 'payment_timing' and _pp_payment_right_negated(sentence):
+        return any(
+            _phrase_matches_pp(sentence, phrase)
+            and phrase not in _PP_PAYMENT_RIGHT_EXPOSURE
+            for phrase in phrases
+        )
     return any(_phrase_matches_pp(sentence, phrase) for phrase in phrases)
 
 
 def _pp_clauses(sentence):
     """Split a sentence into clauses for scoped CRA-04 protection matching.
 
-    Split on semicolons and coordinating conjunctions, not every comma, so
-    ``Customer shall pay, when assessed, all tariffs`` stays one clause while
-    ``..., and Manufacturer shall bear tariffs`` does not lend invoice-payment
-    language to the tariff topic.
+    Split on semicolons, comma-plus-conjunction, and bare conjunctions that
+    introduce a new obligation subject. Object lists such as ``taxes and
+    duties`` stay one clause, while ``..., and Manufacturer shall bear
+    tariffs`` still splits so invoice-payment language does not protect the
+    tariff topic.
     """
     text = _normalize_apostrophes(sentence)
-    parts = re.split(
-        r'\s*(?:;+|,\s*(?:and|or|but)\b|\b(?:and|or|but)\b)\s*',
-        text,
-        flags=re.I,
-    )
+    parts = _PP_CLAUSE_SPLIT_RE.split(text)
     return [part.strip() for part in parts if part.strip()]
 
 
@@ -1871,8 +1942,11 @@ def _pp_has_protection(sentence, topic_id):
             topic_id == 'component_cost_change'
             and phrase in _PP_CUSTOMER_PAY_PROTECTION
         ):
-            match_text = _normalize_apostrophes(sentence)
-            if _PP_COST_CHANGE_SCOPE_RE.search(match_text):
+            if any(
+                _phrase_matches_pp(clause, phrase)
+                and _PP_COST_CHANGE_SCOPE_RE.search(clause)
+                for clause in clauses
+            ):
                 return True
             continue
         return True
@@ -1889,6 +1963,14 @@ def _label_pricing_sentence(sentence, topic_id):
     """Assign a sentence label by the CRA-04 priority order for one topic."""
     exposure = _pp_has_exposure(sentence, topic_id)
     protection = _pp_has_protection(sentence, topic_id)
+    # A prohibited withhold / set-off right protects Manufacturer; do not let
+    # the bare ``no`` exclusion turn that into Needs review.
+    if (
+        topic_id == 'payment_timing'
+        and _pp_payment_right_negated(sentence)
+        and not exposure
+    ):
+        return _PP_LABEL_COMMITMENT
     if exposure and protection:
         return _PP_LABEL_NEEDS_REVIEW
     if exposure:
@@ -1987,12 +2069,17 @@ def build_pricing_payment(state, playbook, clauses):
 
 
 def format_pricing_payment_panel(pricing):
-    """Return escaped static HTML for the pricing/payment panel, or ``''``."""
+    """Return escaped static HTML for the pricing/payment panel, or ``''``.
+
+    Reuses the CRA-03 ``demand-commitments-*`` CSS classes so the template
+    ``<style>`` block stays byte-identical to ``d0ba6b3`` while the panel still
+    spans the dashboard grid.
+    """
     if not pricing:
         return ''
 
     parts = [
-        '<section id="pricingPaymentPanel" class="card pricing-payment-panel" '
+        '<section id="pricingPaymentPanel" class="card demand-commitments-panel" '
         'aria-labelledby="pricingPaymentHeading">',
         f'<h2 class="section-title" id="pricingPaymentHeading">'
         f'{html.escape(_PP_PANEL_TITLE)}</h2>',
@@ -2000,40 +2087,40 @@ def format_pricing_payment_panel(pricing):
 
     if pricing.get('truncatedWarning'):
         parts.append(
-            f'<p class="pricing-payment-warning">'
+            f'<p class="demand-commitments-warning">'
             f'{html.escape(_PP_TRUNCATED)}</p>'
         )
 
     if pricing.get('unavailable'):
         parts.append(
-            f'<p class="pricing-payment-note">'
+            f'<p class="demand-commitments-note">'
             f'{html.escape(pricing.get("message") or _PP_UNAVAILABLE)}</p>'
         )
     else:
         if pricing.get('sourceLabel'):
             parts.append(
-                f'<p class="pricing-payment-source">'
+                f'<p class="demand-commitments-source">'
                 f'{html.escape(pricing["sourceLabel"])}</p>'
             )
         if pricing.get('note'):
             parts.append(
-                f'<p class="pricing-payment-note">'
+                f'<p class="demand-commitments-note">'
                 f'{html.escape(pricing["note"])}</p>'
             )
         for topic in pricing.get('topics') or []:
-            parts.append('<article class="pricing-payment-topic">')
+            parts.append('<article class="demand-commitments-topic">')
             parts.append(
-                f'<h3 class="pricing-payment-topic-title">'
+                f'<h3 class="demand-commitments-topic-title">'
                 f'{html.escape(topic.get("title") or "")}</h3>'
             )
             parts.append(
-                f'<p class="pricing-payment-status">'
+                f'<p class="demand-commitments-status">'
                 f'{html.escape(topic.get("status") or "")}</p>'
             )
             for quote in topic.get('quotes') or []:
-                parts.append('<blockquote class="pricing-payment-quote">')
+                parts.append('<blockquote class="demand-commitments-quote">')
                 parts.append(
-                    f'<p class="pricing-payment-quote-text">'
+                    f'<p class="demand-commitments-quote-text">'
                     f'{html.escape(quote.get("text") or "")}</p>'
                 )
                 meta = html.escape(quote.get('label') or '')
@@ -2041,21 +2128,21 @@ def format_pricing_payment_panel(pricing):
                 if section:
                     meta = f'{meta} · {html.escape(section)}'
                 parts.append(
-                    f'<p class="pricing-payment-quote-label">{meta}</p>'
+                    f'<p class="demand-commitments-quote-label">{meta}</p>'
                 )
                 parts.append('</blockquote>')
             ask = topic.get('proposedAsk')
             if ask and topic.get('status') != _PP_STATUS_COMMITMENT:
                 parts.append(
-                    f'<p class="pricing-payment-ask">'
-                    f'<span class="pricing-payment-ask-label">'
+                    f'<p class="demand-commitments-ask">'
+                    f'<span class="demand-commitments-ask-label">'
                     f'{html.escape(_PP_PROPOSED_ASK_LABEL)}</span>: '
                     f'{html.escape(ask)}</p>'
                 )
             parts.append('</article>')
 
     parts.append(
-        f'<p class="pricing-payment-footer">'
+        f'<p class="demand-commitments-footer">'
         f'{html.escape(_PP_PANEL_FOOTER)}</p>'
     )
     parts.append('</section>')

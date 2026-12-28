@@ -306,22 +306,24 @@ Doable now, CPU-only, no model at runtime:
   manufacturer view" (`#pricingPaymentPanel`) after the demand panel and above
   the stats bar. Each manufacturer panel checks its own playbook object
   independently. Does not change scores, bands, CRA-02, CRA-03, CSP, the hashed
-  inline script, or CRA-01 audit record counts. The panel uses the same
-  full-width `grid-column: 1 / -1` rule as the CRA-02/CRA-03 panels.
-  Acceptance criteria: CRA-04-AC1 (`cra04_pricing_exposure` plus playbook
-  rules + version `2026-12-28-cra04`), AC2 (`cra04_pricing_protected`), AC3
-  (`cra04_pricing_missing`), AC4 (`cra04_pricing_mixed`, including
-  `"Customer shall pay each undisputed invoice within thirty (30) days after
-  the invoice date, and Manufacturer shall bear tariffs."`), AC5
-  (non-manufacturing / fallback / independence, including
-  `"Based on extracted clauses only."` / `"No contract text available."`), AC6
-  (regression on prior golden cases + `manufacturing_msa` score 8.0 / Walk 9,
-  Walk 9, Negotiate 5 + audit count unchanged), AC7 (panel position, CSP meta
-  SHA-256 `aea39af076c69d2494a6e9eecc51aae0f0c84be19108e1f6e631b102c2d69a90` /
-  inline script SHA-256
-  `1b5d706099331a329e82b9bdae08ab02e88a2701e3ec825523e3c2971b524a58`, XSS
-  escape of `<script>alert(1)</script>`, truncation, non-embedding), AC8 (five
-  CI checks green, axe-core on default template, `cra03_demand_exposure`, and
+  inline script, the template `<style>` block, or CRA-01 audit record counts.
+  The panel reuses the CRA-03 `demand-commitments-*` CSS classes for full-width
+  layout without adding CRA-04 style rules. Acceptance criteria: CRA-04-AC1
+  (`cra04_pricing_exposure` plus playbook rules + version `2026-12-28-cra04`),
+  AC2 (`cra04_pricing_protected`), AC3 (`cra04_pricing_missing`), AC4
+  (`cra04_pricing_mixed`, including `"Customer shall pay each undisputed
+  invoice within thirty (30) days after the invoice date, and Manufacturer
+  shall bear tariffs."`), AC5 (non-manufacturing / fallback / independence,
+  including `"Based on extracted clauses only."` / `"No contract text
+  available."`), AC6 (regression on prior golden cases + `manufacturing_msa`
+  score 8.0 / Walk 9, Walk 9, Negotiate 5 + audit count unchanged), AC7 (panel
+  position, CSP meta SHA-256
+  `aea39af076c69d2494a6e9eecc51aae0f0c84be19108e1f6e631b102c2d69a90` / inline
+  script SHA-256
+  `1b5d706099331a329e82b9bdae08ab02e88a2701e3ec825523e3c2971b524a58`, style
+  block byte-identical to `d0ba6b3`, XSS escape of
+  `<script>alert(1)</script>`, truncation, non-embedding), AC8 (five CI
+  checks green, axe-core on default template, `cra03_demand_exposure`, and
   `cra04_pricing_exposure`).
 
 Requires model/LLM infrastructure (not runnable on this CPU VM; specify + build behind a flag):

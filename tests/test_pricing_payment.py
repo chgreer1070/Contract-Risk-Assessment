@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 
 import pytest
@@ -431,6 +432,52 @@ def test_net_30_plus_standalone_withhold_keeps_exposure_quote():
     assert topic.get('proposedAsk')
 
 
+def test_invoice_pay_plus_annual_cost_review_is_not_cost_protection():
+    sentence = (
+        'Customer shall pay invoices, and the parties shall review material '
+        'cost increases annually.'
+    )
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['pricingPayment']['topics'][0]
+    assert topic['status'] != 'Customer commitment stated'
+    assert all(q['label'] != 'Customer commitment' for q in topic['quotes'])
+    assert topic.get('proposedAsk')
+
+
+def test_negated_setoff_right_is_not_payment_exposure():
+    sentence = 'Customer shall have no right of set-off against invoices.'
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['pricingPayment']['topics'][2]
+    assert topic['status'] == 'Customer commitment stated'
+    assert topic['quotes'][0]['label'] == 'Customer commitment'
+    assert 'proposedAsk' not in topic
+
+
+def test_negated_setoff_with_net_30_stays_payment_commitment():
+    text = (
+        'Payment terms are net 30. '
+        'Customer shall have no right of set-off against invoices.'
+    )
+    data = build_contract_data(_empty_mfg_state(contract_text=text))
+    topic = data['pricingPayment']['topics'][2]
+    assert topic['status'] == 'Customer commitment stated'
+    labels = {q['text']: q['label'] for q in topic['quotes']}
+    assert labels['Payment terms are net 30.'] == 'Customer commitment'
+    assert labels[
+        'Customer shall have no right of set-off against invoices.'
+    ] == 'Customer commitment'
+    assert 'proposedAsk' not in topic
+
+
+def test_customer_shall_bear_all_taxes_and_duties_is_commitment():
+    sentence = 'Customer shall bear all taxes and duties.'
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    tariffs = data['pricingPayment']['topics'][1]
+    assert tariffs['status'] == 'Customer commitment stated'
+    assert tariffs['quotes'][0]['label'] == 'Customer commitment'
+    assert 'proposedAsk' not in tariffs
+
+
 # --- CRA-04-AC5: non-manufacturing / fallback / independence ----------------
 
 def test_ac5_1_default_contract_type_has_no_pricing_panel():
@@ -606,14 +653,22 @@ def test_ac6_manufacturing_msa_scores_bands_and_audit_count(tmp_path):
 
 # --- CRA-04-AC7: panel, CSP, XSS, truncation, non-embedding -----------------
 
-def test_pricing_panel_css_spans_dashboard_grid():
+def test_pricing_panel_reuses_demand_commitments_classes_without_style_edits():
     with open(HTML_PATH, encoding='utf-8') as handle:
         template = handle.read()
-    assert '.pricing-payment-panel' in template
+    assert '.pricing-payment-panel' not in template
     assert re.search(
-        r'\.pricing-payment-panel\s*\{[^}]*grid-column:\s*1\s*/\s*-1',
+        r'\.demand-commitments-panel\s*\{[^}]*grid-column:\s*1\s*/\s*-1',
         template,
     )
+    html = generate_dashboard_html(_load_case('cra04_pricing_exposure')['state'])
+    start = html.find('id="pricingPaymentPanel"')
+    assert start != -1
+    section_start = html.rfind('<section', 0, start)
+    section_end = html.find('</section>', start) + len('</section>')
+    panel = html[section_start:section_end]
+    assert 'class="card demand-commitments-panel"' in panel
+    assert 'pricing-payment-' not in panel
 
 
 def test_ac7_panel_position_after_demand_above_stats():
@@ -671,6 +726,21 @@ def test_ac7_csp_and_inline_script_sha256_match_baseline():
     assert hashlib.sha256(_inline_script(html).encode()).hexdigest() == (
         _INLINE_SCRIPT_SHA256
     )
+
+
+def test_ac7_template_style_block_unchanged_from_d0ba6b3():
+    current = open(HTML_PATH, encoding='utf-8').read()
+    baseline = subprocess.check_output(
+        ['git', 'show', 'd0ba6b3:contract_visualization.html'],
+        text=True,
+    )
+
+    def style_block(html):
+        match = re.search(r'<style>(.*?)</style>', html, re.DOTALL)
+        assert match
+        return match.group(1)
+
+    assert style_block(current) == style_block(baseline)
 
 
 def test_ac7_truncated_warning_only_when_true():
