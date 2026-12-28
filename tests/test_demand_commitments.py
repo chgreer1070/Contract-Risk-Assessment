@@ -151,7 +151,10 @@ def test_ac1_manufacturing_playbook_demand_commitment_rules():
     assert topics[2]['match'] == [
         'reschedule', 'reschedules', 'rescheduled', 'rescheduling',
         'defer delivery', 'defer deliveries', 'postpone delivery',
-        'postpone deliveries', 'cancel any order', 'cancel orders',
+        'postpone deliveries', 'defer firm order', 'defer firm orders',
+        'defer order', 'defer orders', 'postpone firm order',
+        'postpone firm orders', 'postpone order', 'postpone orders',
+        'cancel any order', 'cancel orders',
         'cancel an order', 'cancel any purchase order', 'cancel purchase orders',
         'cancel a purchase order', 'cancel firm orders',
         'cancellation of orders', 'cancellation of purchase orders',
@@ -275,6 +278,59 @@ def test_commitment_with_exclusion_word_is_needs_review():
     topic = build_contract_data(state)['demandCommitments']['topics'][0]
     assert topic['status'] == 'Needs review'
     assert topic['quotes'][0]['label'] == 'Needs review'
+
+
+@pytest.mark.parametrize('party', [
+    'Manufacturer', 'Supplier', 'Seller', 'Contractor',
+])
+def test_manufacturer_only_binding_is_not_customer_commitment(party):
+    sentence = f'The forecast is binding on {party} only.'
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['demandCommitments']['topics'][0]
+    assert topic['status'] != 'Customer commitment stated'
+    assert topic['status'] in (
+        'Exposure — negotiate before signing',
+        'Needs review',
+    )
+    assert topic['quotes'][0]['text'] == sentence
+    assert topic['quotes'][0]['label'] != 'Customer commitment'
+    assert topic.get('proposedAsk')
+
+
+@pytest.mark.parametrize('sentence', [
+    'The forecast is binding for the procurement window.',
+    'Forecasts are binding on Customer for authorized buys.',
+    'The forecast is binding on Buyer only.',
+    'Forecasts are binding on the Customer.',
+])
+def test_customer_or_neutral_binding_stays_customer_commitment(sentence):
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['demandCommitments']['topics'][0]
+    assert topic['status'] == 'Customer commitment stated'
+    assert topic['quotes'][0]['label'] == 'Customer commitment'
+    assert 'proposedAsk' not in topic
+
+
+def test_protected_golden_still_customer_commitment_after_party_check():
+    data = build_contract_data(_load_case('cra03_demand_protected')['state'])
+    topics = data['demandCommitments']['topics']
+    assert all(t['status'] == 'Customer commitment stated' for t in topics)
+
+
+@pytest.mark.parametrize('sentence', [
+    'Customer may defer firm orders at any time.',
+    'Customer may postpone firm orders without penalty.',
+])
+def test_defer_or_postpone_firm_orders_selected_as_exposure(sentence):
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = next(
+        t for t in data['demandCommitments']['topics']
+        if t['id'] == 'reschedule_cancellation'
+    )
+    assert topic['status'] == 'Exposure — negotiate before signing'
+    assert [q['text'] for q in topic['quotes']] == [sentence]
+    assert topic['quotes'][0]['label'] == 'Manufacturer exposure'
+    assert topic.get('proposedAsk')
 
 
 # --- CRA-03-AC5: non-manufacturing / fallback / independence (5 cases) ------

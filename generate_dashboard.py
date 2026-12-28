@@ -1316,6 +1316,25 @@ _DC_FORECAST_BINDING_PHRASES = (
     'forecast will be binding',
     'forecasts will be binding',
 )
+# Party-qualified binding: manufacturer-side only is not a customer commitment.
+_DC_MANUFACTURER_BOUND_RE = re.compile(
+    r'(?:'
+    r'\bbinding\s+(?:on|upon)\s+(?:the\s+)?'
+    r'(?:Manufacturer|Supplier|Seller|Contractor)\b'
+    r'|\bbinds\s+(?:the\s+)?'
+    r'(?:Manufacturer|Supplier|Seller|Contractor)\b'
+    r'|\b(?:Manufacturer|Supplier|Seller|Contractor)\s+only\b'
+    r')',
+    re.I,
+)
+_DC_CUSTOMER_BOUND_RE = re.compile(
+    r'(?:'
+    r'\bbinding\s+(?:on|upon)\s+(?:the\s+)?'
+    r'(?:Customer|Buyer)\b'
+    r'|\bbinds\s+(?:the\s+)?(?:Customer|Buyer)\b'
+    r')',
+    re.I,
+)
 _DC_COMMITMENT_RE = re.compile(
     r'\bCustomer\s+(?:shall|will|must)\s+(?:purchase|pay|reimburse)\b',
     re.I,
@@ -1379,6 +1398,14 @@ def _dc_has_exposure(sentence, topic_id):
     return any(_phrase_matches_dc(sentence, phrase) for phrase in phrases)
 
 
+def _dc_forecast_binding_is_manufacturer_only(sentence):
+    """True when binding language names only a manufacturer-side party."""
+    match_text = _normalize_apostrophes(sentence)
+    if not _DC_MANUFACTURER_BOUND_RE.search(match_text):
+        return False
+    return _DC_CUSTOMER_BOUND_RE.search(match_text) is None
+
+
 def _dc_has_commitment(sentence, topic_id):
     """True when the sentence matches a commitment pattern for ``topic_id``."""
     match_text = _normalize_apostrophes(sentence)
@@ -1386,7 +1413,7 @@ def _dc_has_commitment(sentence, topic_id):
         if any(
             _phrase_matches_dc(sentence, phrase)
             for phrase in _DC_FORECAST_BINDING_PHRASES
-        ):
+        ) and not _dc_forecast_binding_is_manufacturer_only(sentence):
             return True
     return _DC_COMMITMENT_RE.search(match_text) is not None
 
