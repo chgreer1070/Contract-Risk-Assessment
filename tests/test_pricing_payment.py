@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 
 import pytest
@@ -35,6 +34,10 @@ MFG_PLAYBOOK = os.path.join(ROOT, 'playbooks', 'manufacturing.json')
 
 _CSP_META_SHA256 = 'aea39af076c69d2494a6e9eecc51aae0f0c84be19108e1f6e631b102c2d69a90'
 _INLINE_SCRIPT_SHA256 = '1b5d706099331a329e82b9bdae08ab02e88a2701e3ec825523e3c2971b524a58'
+# Style-block body SHA-256 from main @ d0ba6b3 (AC8: no template <style> edits).
+_TEMPLATE_STYLE_SHA256 = (
+    'e1fc2e3d0d120c6a9cf6c3067f71a961bed33305f8bfbbc5c8bc67b8fbbb1382'
+)
 
 _EXISTING_GOLDEN_STEMS = [
     'cra02_inventory_exposure',
@@ -729,18 +732,14 @@ def test_ac7_csp_and_inline_script_sha256_match_baseline():
 
 
 def test_ac7_template_style_block_unchanged_from_d0ba6b3():
+    # Compare against the pinned d0ba6b3 style-body hash — CI shallow clones
+    # do not have the baseline commit object available for `git show`.
     current = open(HTML_PATH, encoding='utf-8').read()
-    baseline = subprocess.check_output(
-        ['git', 'show', 'd0ba6b3:contract_visualization.html'],
-        text=True,
+    match = re.search(r'<style>(.*?)</style>', current, re.DOTALL)
+    assert match, 'template <style> block missing'
+    assert hashlib.sha256(match.group(1).encode()).hexdigest() == (
+        _TEMPLATE_STYLE_SHA256
     )
-
-    def style_block(html):
-        match = re.search(r'<style>(.*?)</style>', html, re.DOTALL)
-        assert match
-        return match.group(1)
-
-    assert style_block(current) == style_block(baseline)
 
 
 def test_ac7_truncated_warning_only_when_true():
