@@ -1,0 +1,59 @@
+{
+  "name": "cra03_demand_protected",
+  "id": "cra03_demand_protected",
+  "state": {
+    "contract_type": "manufacturing",
+    "contract_text": "This Manufacturing Services Agreement covers assembly services.\n\nThe forecast is binding for the procurement window.\nForecasts are binding on Customer for authorized buys.\nThe forecast shall be binding once issued.\nForecasts shall be binding after acknowledgment.\nThe forecast will be binding for lead coverage.\nForecasts will be binding for the stated horizon.\nCustomer shall purchase components against the forecast.\nCustomer will pay for forecasted materials authorized in writing.\nCustomer must reimburse Manufacturer for binding forecast buys.\n\nCustomer shall purchase long-lead components authorized in writing.\nCustomer will pay for long lead parts so authorized.\nCustomer must reimburse Manufacturer for lead time commitments.\n\nCustomer shall pay supplier cancellation charges on order cancellation.\nCustomer will reimburse storage costs when Customer reschedules firm orders.\nCustomer must purchase finished work after cancellation of purchase orders.\n\nOther terms are unchanged.",
+    "key_clauses_data": [],
+    "risk_assessment_data": [],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 0,
+    "weightedRiskScore": 0.0,
+    "demandCommitments": {
+      "unavailable": false,
+      "topics": [
+        {
+          "id": "forecast_commitment",
+          "title": "Forecast commitments",
+          "status": "Customer commitment stated",
+          "quoteLabels": [
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment"
+          ],
+          "hasProposedAsk": false
+        },
+        {
+          "id": "long_lead_components",
+          "title": "Long-lead components",
+          "status": "Customer commitment stated",
+          "quoteLabels": [
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment"
+          ],
+          "hasProposedAsk": false
+        },
+        {
+          "id": "reschedule_cancellation",
+          "title": "Rescheduling and order cancellation",
+          "status": "Customer commitment stated",
+          "quoteLabels": [
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment"
+          ],
+          "hasProposedAsk": false
+        }
+      ]
+    }
+  }
+}

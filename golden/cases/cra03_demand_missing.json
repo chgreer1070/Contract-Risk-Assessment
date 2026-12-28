@@ -1,0 +1,41 @@
+{
+  "name": "cra03_demand_missing",
+  "id": "cra03_demand_missing",
+  "state": {
+    "contract_type": "manufacturing",
+    "contract_text": "This Manufacturing Services Agreement covers assembly and test services.\n\nThe parties agree on delivery schedules and quality metrics only.\n\nNo demand or order-flexibility terms are stated in this summary.",
+    "key_clauses_data": [],
+    "risk_assessment_data": [],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 0,
+    "weightedRiskScore": 0.0,
+    "demandCommitments": {
+      "unavailable": false,
+      "topics": [
+        {
+          "id": "forecast_commitment",
+          "title": "Forecast commitments",
+          "status": "Not found — check before signing",
+          "quoteLabels": [],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "long_lead_components",
+          "title": "Long-lead components",
+          "status": "Not found — check before signing",
+          "quoteLabels": [],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "reschedule_cancellation",
+          "title": "Rescheduling and order cancellation",
+          "status": "Not found — check before signing",
+          "quoteLabels": [],
+          "hasProposedAsk": true
+        }
+      ]
+    }
+  }
+}

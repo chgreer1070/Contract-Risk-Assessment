@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-28",
+  "version": "2026-12-28-cra03",
   "appliesTo": ["manufacturing"],
   "inventoryRecovery": {
     "topics": [
@@ -54,6 +54,68 @@
           ]
         ],
         "proposedAsk": "On termination or cancellation, Customer purchases finished goods, work in process and raw materials held for it."
+      }
+    ]
+  },
+  "demandCommitments": {
+    "topics": [
+      {
+        "id": "forecast_commitment",
+        "title": "Forecast commitments",
+        "match": [
+          "forecast",
+          "forecasts",
+          "forecasted",
+          "forecasting"
+        ],
+        "proposedAsk": "Customer makes the portion of each forecast covering Manufacturer's procurement lead time binding, or authorizes Manufacturer to purchase components against that forecast at Customer's cost."
+      },
+      {
+        "id": "long_lead_components",
+        "title": "Long-lead components",
+        "match": [
+          "long-lead",
+          "long lead",
+          "lead time",
+          "lead times",
+          "lead-time",
+          "lead-times"
+        ],
+        "proposedAsk": "Customer authorizes long-lead component purchases against its forecasts and pays for those authorized purchases if Customer reduces or cancels demand."
+      },
+      {
+        "id": "reschedule_cancellation",
+        "title": "Rescheduling and order cancellation",
+        "match": [
+          "reschedule",
+          "reschedules",
+          "rescheduled",
+          "rescheduling",
+          "defer delivery",
+          "defer deliveries",
+          "postpone delivery",
+          "postpone deliveries",
+          "defer firm order",
+          "defer firm orders",
+          "defer order",
+          "defer orders",
+          "postpone firm order",
+          "postpone firm orders",
+          "postpone order",
+          "postpone orders",
+          "cancel any order",
+          "cancel orders",
+          "cancel an order",
+          "cancel any purchase order",
+          "cancel purchase orders",
+          "cancel a purchase order",
+          "cancel firm orders",
+          "cancellation of orders",
+          "cancellation of purchase orders",
+          "order cancellation",
+          "order cancellations"
+        ],
+        "proposedAsk": "Customer may reschedule or cancel firm orders only within agreed time limits and reimburses Manufacturer for resulting supplier cancellation, storage and production costs."
       }
     ]
   },

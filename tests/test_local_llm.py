@@ -487,7 +487,7 @@ def test_cli_passes_contract_type(tmp_path, standin):
         '--contract-type', 'manufacturing',
     ]) == 0
     html = out.read_text(encoding='utf-8')
-    assert '"playbookVersion": "2026-12-28"' in html
+    assert '"playbookVersion": "2026-12-28-cra03"' in html
 
 
 def test_default_max_chars_covers_a_typical_msa():

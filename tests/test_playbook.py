@@ -80,7 +80,8 @@ def test_apply_playbook_no_match_leaves_null_ref():
 
 def test_load_playbook_manufacturing_has_msa_entries():
     pb = load_playbook('manufacturing')
-    assert pb['version'] == '2026-12-28'
+    assert pb['version'] == '2026-12-28-cra03'
+    assert pb['version'] != '2026-12-28'
     assert pb['version'] != '2026-12-24'
     ids = {e['id'] for e in pb['entries']}
     assert len(pb['entries']) == 15
@@ -91,6 +92,10 @@ def test_load_playbook_manufacturing_has_msa_entries():
     ir = pb['inventoryRecovery']
     assert [t['id'] for t in ir['topics']] == [
         'excess_obsolete', 'ncnr', 'inventory_at_exit',
+    ]
+    dc = pb['demandCommitments']
+    assert [t['id'] for t in dc['topics']] == [
+        'forecast_commitment', 'long_lead_components', 'reschedule_cancellation',
     ]
 
 

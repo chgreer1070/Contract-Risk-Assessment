@@ -1,0 +1,72 @@
+{
+  "name": "cra03_demand_exposure",
+  "id": "cra03_demand_exposure",
+  "state": {
+    "contract_type": "manufacturing",
+    "contract_text": "This Manufacturing Services Agreement is between Manufacturer and Customer.\n\nAll forecasts are non-binding and forecasts are for planning purposes only.\nThe forecast is not binding on Customer and the forecast shall not be binding.\nForecasts will not be binding; forecasts are estimates only.\nA non-binding forecast and non-binding forecasts leave Customer with no liability.\nForecasts are provided for planning purposes only.\nThe forecast is nonbinding and forecasts are nonbinding.\nForecast is non-binding language also appears as forecasts are not binding.\nForecast will not be binding appears once more.\nCustomer has no obligation regarding any forecasted volume.\nManufacturer shall bear the cost of forecasting errors.\n\nLong-lead components are procured at Manufacturer's own risk.\nLong lead parts are held at Manufacturer's sole risk.\nManufacturer shall bear the lead time exposure for long-lead items.\nManufacturer will bear lead-time risk and Manufacturer must bear lead-times cost.\nCustomer has no obligation for long-lead buys.\nCustomer shall not reimburse long lead purchases.\nCustomer will not reimburse lead time buys.\nCustomer shall not purchase long-lead buffer stock.\nCustomer will not purchase lead-times coverage.\nCustomer is not responsible for long-lead parts.\nCustomer shall not be responsible for lead time commitments.\n\nCustomer may reschedule firm orders at any time.\nCustomer can cancel purchase orders without charge.\nCustomer may defer deliveries without penalty.\nCustomer may postpone delivery without liability.\nCustomer can reschedule without cost for any reason.\nCustomer may cancel firm orders at its sole discretion.\nManufacturer shall bear all order cancellation costs.\n\nLiability is capped as set out elsewhere.",
+    "key_clauses_data": [],
+    "risk_assessment_data": [],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 0,
+    "weightedRiskScore": 0.0,
+    "demandCommitments": {
+      "unavailable": false,
+      "topics": [
+        {
+          "id": "forecast_commitment",
+          "title": "Forecast commitments",
+          "status": "Exposure — negotiate before signing",
+          "quoteLabels": [
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure"
+          ],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "long_lead_components",
+          "title": "Long-lead components",
+          "status": "Exposure — negotiate before signing",
+          "quoteLabels": [
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure"
+          ],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "reschedule_cancellation",
+          "title": "Rescheduling and order cancellation",
+          "status": "Exposure — negotiate before signing",
+          "quoteLabels": [
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure"
+          ],
+          "hasProposedAsk": true
+        }
+      ]
+    }
+  }
+}
