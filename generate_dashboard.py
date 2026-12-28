@@ -1335,6 +1335,16 @@ _DC_CUSTOMER_BOUND_RE = re.compile(
     r')',
     re.I,
 )
+# Joint lists name Customer/Buyer after a manufacturer-side party without a
+# second "binding on" prefix (either party order is covered with the regex above).
+_DC_JOINT_CUSTOMER_BOUND_RE = re.compile(
+    r'\bbinding\s+(?:on|upon)\s+(?:both\s+)?'
+    r'(?:(?:the\s+)?'
+    r'(?:Manufacturer|Supplier|Seller|Contractor)'
+    r'\s*(?:,|/|&|and)\s*)+'
+    r'(?:the\s+)?(?:Customer|Buyer)\b',
+    re.I,
+)
 _DC_COMMITMENT_RE = re.compile(
     r'\bCustomer\s+(?:shall|will|must)\s+(?:purchase|pay|reimburse)\b',
     re.I,
@@ -1403,7 +1413,11 @@ def _dc_forecast_binding_is_manufacturer_only(sentence):
     match_text = _normalize_apostrophes(sentence)
     if not _DC_MANUFACTURER_BOUND_RE.search(match_text):
         return False
-    return _DC_CUSTOMER_BOUND_RE.search(match_text) is None
+    if _DC_CUSTOMER_BOUND_RE.search(match_text):
+        return False
+    # "binding on Manufacturer and Customer" (and Supplier/Buyer variants)
+    # is a joint customer commitment, not manufacturer-only.
+    return _DC_JOINT_CUSTOMER_BOUND_RE.search(match_text) is None
 
 
 def _dc_has_commitment(sentence, topic_id):

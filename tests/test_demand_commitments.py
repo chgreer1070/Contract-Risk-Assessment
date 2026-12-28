@@ -311,6 +311,35 @@ def test_customer_or_neutral_binding_stays_customer_commitment(sentence):
     assert 'proposedAsk' not in topic
 
 
+@pytest.mark.parametrize('sentence', [
+    'The forecast is binding on Manufacturer and Customer.',
+    'The forecast is binding on Customer and Manufacturer.',
+    'The forecast is binding on both Manufacturer and Customer.',
+    'The forecast is binding on Supplier and Buyer.',
+])
+def test_joint_binding_party_list_is_customer_commitment(sentence):
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['demandCommitments']['topics'][0]
+    assert topic['status'] == 'Customer commitment stated'
+    assert topic['quotes'][0]['text'] == sentence
+    assert topic['quotes'][0]['label'] == 'Customer commitment'
+    assert 'proposedAsk' not in topic
+
+
+def test_pure_manufacturer_binding_control_keeps_proposed_ask():
+    sentence = 'The forecast is binding on Manufacturer.'
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['demandCommitments']['topics'][0]
+    assert topic['status'] != 'Customer commitment stated'
+    assert topic['status'] in (
+        'Exposure — negotiate before signing',
+        'Needs review',
+    )
+    assert topic['quotes'][0]['text'] == sentence
+    assert topic['quotes'][0]['label'] != 'Customer commitment'
+    assert topic.get('proposedAsk')
+
+
 def test_protected_golden_still_customer_commitment_after_party_check():
     data = build_contract_data(_load_case('cra03_demand_protected')['state'])
     topics = data['demandCommitments']['topics']
