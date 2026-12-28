@@ -1,0 +1,585 @@
+"""CRA-04 manufacturer pricing, tariff and payment screening tests (AC1–AC8)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import generate_dashboard as gd  # noqa: E402
+from generate_dashboard import (  # noqa: E402
+    _PP_EXPOSURE_PHRASES,
+    _PP_PROTECTION_PHRASES,
+    _label_pricing_sentence,
+    _pp_has_exposure,
+    _pp_has_protection,
+    build_contract_data,
+    build_pricing_payment,
+    format_pricing_payment_panel,
+    generate_dashboard_html,
+    inject_pricing_payment_panel,
+    load_playbook,
+)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CASES = os.path.join(ROOT, 'golden', 'cases')
+HTML_PATH = os.path.join(ROOT, 'contract_visualization.html')
+MFG_PLAYBOOK = os.path.join(ROOT, 'playbooks', 'manufacturing.json')
+
+_CSP_META_SHA256 = 'aea39af076c69d2494a6e9eecc51aae0f0c84be19108e1f6e631b102c2d69a90'
+_INLINE_SCRIPT_SHA256 = '1b5d706099331a329e82b9bdae08ab02e88a2701e3ec825523e3c2971b524a58'
+
+_EXISTING_GOLDEN_STEMS = [
+    'cra02_inventory_exposure',
+    'cra02_inventory_missing',
+    'cra02_inventory_mixed',
+    'cra02_inventory_protected',
+    'cra03_demand_exposure',
+    'cra03_demand_missing',
+    'cra03_demand_mixed',
+    'cra03_demand_protected',
+    'manufacturing_msa',
+    'markdown_low',
+    'negation-less',
+    'negation-never',
+    'negation-no',
+    'negation-no-material-risk',
+    'negation-non',
+    'negation-not',
+    'negation-not-a',
+    'negation-not-a-material-risk',
+    'negation-without',
+    'no_source_clause',
+    'positive-unnegated-phrase',
+    'structured_basic',
+    'unlikely-sentence',
+]
+
+
+def _load_case(stem):
+    with open(os.path.join(CASES, f'{stem}.json'), encoding='utf-8') as handle:
+        return json.load(handle)
+
+
+def _contract_data(html):
+    match = re.search(
+        r'<script type="application/json" id="contract-data">\n(.*?)\n</script>',
+        html,
+        re.DOTALL,
+    )
+    assert match, 'contract-data island not found'
+    return json.loads(match.group(1))
+
+
+def _csp_meta(html):
+    match = re.search(r'<meta http-equiv="Content-Security-Policy"[^>]*>', html)
+    assert match
+    return match.group(0)
+
+
+def _inline_script(html):
+    open_tag = '<script>'
+    index = html.find(open_tag)
+    assert index != -1
+    start = index + len(open_tag)
+    end = html.find('</script>', start)
+    assert end != -1
+    return html[start:end]
+
+
+def _empty_mfg_state(**overrides):
+    state = {
+        'contract_type': 'manufacturing',
+        'key_clauses_data': [],
+        'risk_assessment_data': [],
+        'recommended_actions': '',
+    }
+    state.update(overrides)
+    return state
+
+
+# --- CRA-04-AC1: playbook pricingPayment rules ------------------------------
+
+def test_ac1_manufacturing_playbook_pricing_payment_rules():
+    with open(MFG_PLAYBOOK, encoding='utf-8') as handle:
+        on_disk = json.load(handle)
+    pb = load_playbook('manufacturing')
+    assert pb['version'] == on_disk['version'] == '2026-12-28-cra04'
+    assert pb['version'] != '2026-12-28-cra03'
+    assert pb['version'] != '2026-12-28'
+    assert len(pb['entries']) == 15
+    assert [e['id'] for e in pb['entries']] == [e['id'] for e in on_disk['entries']]
+    for live, saved in zip(pb['entries'], on_disk['entries'], strict=True):
+        assert live == saved
+    assert pb['inventoryRecovery'] == on_disk['inventoryRecovery']
+    assert pb['demandCommitments'] == on_disk['demandCommitments']
+    # 15 scored entries + 3 inventory + 3 demand + 3 pricing = 24 rules
+    assert (
+        len(pb['entries'])
+        + len(pb['inventoryRecovery']['topics'])
+        + len(pb['demandCommitments']['topics'])
+        + len(pb['pricingPayment']['topics'])
+    ) == 24
+
+    topics = pb['pricingPayment']['topics']
+    assert [t['title'] for t in topics] == [
+        'Component and material cost changes',
+        'Tariffs and duties',
+        'Payment timing',
+    ]
+    assert topics[0]['id'] == 'component_cost_change'
+    assert topics[0]['match'] == [
+        'price adjustment', 'price adjustments', 'price increase',
+        'price increases', 'cost increase', 'cost increases',
+        'component price', 'component prices', 'material cost',
+        'material costs', 'component cost', 'component costs',
+        'raw material', 'raw materials',
+    ]
+    assert topics[0]['proposedAsk'] == (
+        'Manufacturer may adjust prices for documented increases in '
+        'component, material, labor or freight costs, on written notice, '
+        'without a cap that leaves the increase with Manufacturer.'
+    )
+    assert topics[1]['id'] == 'tariffs_duties'
+    assert topics[1]['match'] == [
+        'tariff', 'tariffs', 'duty', 'duties', 'customs',
+        'import tax', 'import taxes', 'trade remedy', 'trade remedies',
+    ]
+    assert topics[1]['proposedAsk'] == (
+        'Customer bears tariffs, duties and similar trade charges imposed '
+        'or increased after the quote, and prices adjust when those charges '
+        'change.'
+    )
+    assert topics[2]['id'] == 'payment_timing'
+    assert topics[2]['match'] == [
+        'payment terms', 'pay each invoice', 'pay undisputed invoices',
+        'invoice date', 'net 30', 'net 45', 'net 60', 'net 90', 'net 120',
+        'days after the invoice', 'days of the invoice', 'days after invoice',
+        'late payment', 'late payments',
+    ]
+    assert topics[2]['proposedAsk'] == (
+        'Customer pays undisputed invoices within forty-five (45) days of '
+        'the invoice date, late amounts accrue interest, and Manufacturer '
+        'may suspend shipments for undisputed overdue amounts after notice.'
+    )
+
+
+# --- CRA-04-AC2 / AC3 / AC4: classification via golden cases ----------------
+
+@pytest.mark.parametrize('stem', [
+    'cra04_pricing_exposure',
+    'cra04_pricing_protected',
+    'cra04_pricing_missing',
+    'cra04_pricing_mixed',
+])
+def test_ac2_to_ac4_golden_pricing_cases(stem):
+    case = _load_case(stem)
+    data = build_contract_data(case['state'])
+    want = case['expect']['pricingPayment']
+    got = data['pricingPayment']
+    assert got['unavailable'] is False
+    assert [t['status'] for t in got['topics']] == [
+        t['status'] for t in want['topics']
+    ]
+    for actual, expected in zip(got['topics'], want['topics'], strict=True):
+        labels = [q['label'] for q in actual['quotes']]
+        assert sorted(labels) == sorted(expected['quoteLabels'])
+        assert bool(actual.get('proposedAsk')) is expected['hasProposedAsk']
+
+
+@pytest.mark.parametrize('phrase', list(_PP_EXPOSURE_PHRASES['component_cost_change']))
+def test_ac2_every_component_cost_exposure_phrase(phrase):
+    sentence = f'Any component price clause stating {phrase} applies here.'
+    assert _pp_has_exposure(sentence, 'component_cost_change')
+    assert _label_pricing_sentence(sentence, 'component_cost_change') == (
+        'Manufacturer exposure'
+    )
+
+
+@pytest.mark.parametrize('phrase', list(_PP_EXPOSURE_PHRASES['tariffs_duties']))
+def test_ac2_every_tariff_exposure_phrase(phrase):
+    sentence = f'Regarding tariffs, {phrase} under this agreement.'
+    assert _pp_has_exposure(sentence, 'tariffs_duties')
+    assert _label_pricing_sentence(sentence, 'tariffs_duties') == (
+        'Manufacturer exposure'
+    )
+
+
+@pytest.mark.parametrize('phrase', list(_PP_EXPOSURE_PHRASES['payment_timing']))
+def test_ac2_every_payment_exposure_phrase(phrase):
+    sentence = f'The payment terms include {phrase} for invoices.'
+    assert _pp_has_exposure(sentence, 'payment_timing')
+    assert _label_pricing_sentence(sentence, 'payment_timing') == (
+        'Manufacturer exposure'
+    )
+
+
+@pytest.mark.parametrize('phrase', list(_PP_PROTECTION_PHRASES['component_cost_change']))
+def test_ac3_every_component_cost_protection_phrase(phrase):
+    sentence = f'{phrase} documented component price increases.'
+    assert _pp_has_protection(sentence, 'component_cost_change')
+    assert _label_pricing_sentence(sentence, 'component_cost_change') == (
+        'Customer commitment'
+    )
+
+
+@pytest.mark.parametrize('phrase', list(_PP_PROTECTION_PHRASES['tariffs_duties']))
+def test_ac3_every_tariff_protection_phrase(phrase):
+    sentence = f'{phrase} all tariffs after the quote.'
+    assert _pp_has_protection(sentence, 'tariffs_duties')
+    assert _label_pricing_sentence(sentence, 'tariffs_duties') == (
+        'Customer commitment'
+    )
+
+
+@pytest.mark.parametrize('phrase', list(_PP_PROTECTION_PHRASES['payment_timing']))
+def test_ac3_every_payment_protection_phrase(phrase):
+    sentence = f'Payment terms state {phrase} for undisputed invoices.'
+    assert _pp_has_protection(sentence, 'payment_timing')
+    assert _label_pricing_sentence(sentence, 'payment_timing') == (
+        'Customer commitment'
+    )
+
+
+def test_ac3_manufacturer_may_adjust_not_caught_by_may_not_exclusion():
+    sentence = 'Manufacturer may adjust component prices after written notice.'
+    assert _pp_has_protection(sentence, 'component_cost_change')
+    assert _label_pricing_sentence(sentence, 'component_cost_change') == (
+        'Customer commitment'
+    )
+
+
+def test_ac3_curly_apostrophe_matches_but_display_keeps_original():
+    # Curly apostrophe in Manufacturer's (U+2019)
+    sentence = (
+        "Price increases are absorbed at Manufacturer\u2019s cost."
+    )
+    state = _empty_mfg_state(contract_text=sentence)
+    topic = build_contract_data(state)['pricingPayment']['topics'][0]
+    assert topic['status'] == 'Exposure — negotiate before signing'
+    assert topic['quotes'][0]['text'] == sentence
+    assert '\u2019' in topic['quotes'][0]['text']
+
+
+def test_both_exposure_and_protection_is_needs_review_label():
+    sentence = (
+        'Customer shall bear tariffs and Manufacturer shall bear tariffs.'
+    )
+    assert _label_pricing_sentence(sentence, 'tariffs_duties') == 'Needs review'
+
+
+def test_protection_with_exclusion_word_is_needs_review():
+    state = _empty_mfg_state(
+        contract_text=(
+            'Customer shall bear material cost increases unless Manufacturer '
+            'agrees otherwise.'
+        ),
+    )
+    topic = build_contract_data(state)['pricingPayment']['topics'][0]
+    assert topic['status'] == 'Needs review'
+    assert topic['quotes'][0]['label'] == 'Needs review'
+
+
+# --- CRA-04-AC5: non-manufacturing / fallback / independence ----------------
+
+def test_ac5_1_default_contract_type_has_no_pricing_panel():
+    html = generate_dashboard_html({
+        'contract_type': 'default',
+        'key_clauses': '', 'risk_assessment_report': '', 'recommended_actions': '',
+    })
+    assert 'pricingPaymentPanel' not in html
+    assert 'pricingPayment' not in _contract_data(html)
+
+
+def test_ac5_2_missing_contract_type_has_no_pricing_panel():
+    html = generate_dashboard_html({
+        'key_clauses_data': [], 'risk_assessment_data': [], 'recommended_actions': '',
+    })
+    assert 'pricingPaymentPanel' not in html
+    assert 'pricingPayment' not in _contract_data(html)
+
+
+def test_ac5_3_unavailable_when_playbook_lacks_pricing_payment(monkeypatch):
+    monkeypatch.setattr(gd, 'load_playbook', lambda contract_type='default': {
+        'version': 'test',
+        'entries': [],
+        'inventoryRecovery': {
+            'topics': [{
+                'id': 'excess_obsolete',
+                'title': 'Excess and obsolete inventory',
+                'match': ['excess inventory'],
+                'proposedAsk': 'Ask',
+            }],
+        },
+        'demandCommitments': {
+            'topics': [{
+                'id': 'forecast_commitment',
+                'title': 'Forecast commitments',
+                'match': ['forecast'],
+                'proposedAsk': 'Ask',
+            }],
+        },
+    })
+    html = generate_dashboard_html(_empty_mfg_state(
+        contract_text=(
+            'Customer has no obligation to purchase excess inventory. '
+            'All forecasts are non-binding.'
+        ),
+    ))
+    assert 'Pricing, tariff and payment check unavailable.' in html
+    data = _contract_data(html)
+    assert data['pricingPayment']['unavailable'] is True
+    assert data['inventoryRecovery']['unavailable'] is False
+    assert data['demandCommitments']['unavailable'] is False
+
+
+def test_ac5_4_demand_unavailable_leaves_pricing_independent(monkeypatch):
+    monkeypatch.setattr(gd, 'load_playbook', lambda contract_type='default': {
+        'version': 'test',
+        'entries': [],
+        'inventoryRecovery': {
+            'topics': [{
+                'id': 'excess_obsolete',
+                'title': 'Excess and obsolete inventory',
+                'match': ['excess inventory'],
+                'proposedAsk': 'Ask',
+            }],
+        },
+        'pricingPayment': {
+            'topics': [{
+                'id': 'component_cost_change',
+                'title': 'Component and material cost changes',
+                'match': ['component price', 'component prices'],
+                'proposedAsk': 'Ask',
+            }],
+        },
+    })
+    html = generate_dashboard_html(_empty_mfg_state(
+        contract_text='Component prices are fixed for the term.',
+    ))
+    assert 'Forecast and order commitment check unavailable.' in html
+    data = _contract_data(html)
+    assert data['demandCommitments']['unavailable'] is True
+    assert data['pricingPayment']['unavailable'] is False
+    assert data['pricingPayment']['topics'][0]['status'] == (
+        'Exposure — negotiate before signing'
+    )
+
+
+def test_ac5_5_extracted_clauses_fallback_with_section():
+    state = _empty_mfg_state(
+        key_clauses_data=[{
+            'clauseType': 'Pricing',
+            'section': 'Section 5.1',
+            'extractedClause': 'Component prices are fixed for the term.',
+            'summary': 'Fixed component prices.',
+        }],
+    )
+    data = build_contract_data(state)
+    pp = data['pricingPayment']
+    assert pp['sourceLabel'] == 'Based on extracted clauses only.'
+    topic = pp['topics'][0]
+    assert topic['status'] == 'Exposure — negotiate before signing'
+    assert topic['quotes'][0]['section'] == 'Section 5.1'
+
+
+def test_ac5_6_classification_note_when_no_text_at_all():
+    data = build_contract_data(_empty_mfg_state())
+    assert data['pricingPayment']['note'] == 'No contract text available.'
+    assert all(
+        t['status'] == 'Not found — check before signing'
+        for t in data['pricingPayment']['topics']
+    )
+
+
+# --- CRA-04-AC6: regression on existing goldens + manufacturing_msa ---------
+
+@pytest.mark.parametrize('stem', _EXISTING_GOLDEN_STEMS)
+def test_ac6_existing_golden_expect_fields_still_pass(stem):
+    case = _load_case(stem)
+    data = build_contract_data(case['state'])
+    exp = case['expect']
+    if 'clauseCount' in exp:
+        assert len(data['keyClauses']) == exp['clauseCount']
+    if 'weightedRiskScore' in exp:
+        assert data['weightedRiskScore'] == exp['weightedRiskScore']
+    for er in exp.get('risks', []):
+        matches = [
+            r for r in data['riskAssessment']
+            if r['clauseReference'] == er['clauseReference']
+        ]
+        assert matches
+        risk = matches[0]
+        for key in ('riskLevel', 'likelihood', 'score', 'band'):
+            if key in er:
+                assert risk[key] == er[key]
+    if 'inventoryRecovery' in exp:
+        got = data['inventoryRecovery']
+        want = exp['inventoryRecovery']
+        assert got['unavailable'] is want['unavailable']
+        if not want['unavailable']:
+            for actual, expected in zip(got['topics'], want['topics'], strict=True):
+                assert actual['status'] == expected['status']
+    if 'demandCommitments' in exp:
+        got = data['demandCommitments']
+        want = exp['demandCommitments']
+        assert got['unavailable'] is want['unavailable']
+        if not want['unavailable']:
+            for actual, expected in zip(got['topics'], want['topics'], strict=True):
+                assert actual['status'] == expected['status']
+
+
+def test_ac6_manufacturing_msa_scores_bands_and_audit_count(tmp_path):
+    case = _load_case('manufacturing_msa')
+    state = case['state']
+    data = build_contract_data(state)
+    assert data['weightedRiskScore'] == 8.0
+    assert [r['score'] for r in data['riskAssessment']] == [9, 9, 5]
+    assert [r['band'] for r in data['riskAssessment']] == ['Walk', 'Walk', 'Negotiate']
+    assert 'pricingPayment' in data
+    assert 'demandCommitments' in data
+    assert 'inventoryRecovery' in data
+
+    contract = tmp_path / 'mfg.txt'
+    contract.write_text('synthetic manufacturing contract\n', encoding='utf-8')
+    audit_path = tmp_path / 'mfg.score-audit.jsonl'
+    generate_dashboard_html(
+        state,
+        input_path=str(contract),
+        audit_path=str(audit_path),
+        timestamp='2026-12-28T00:00:00Z',
+    )
+    lines = audit_path.read_text(encoding='utf-8').strip().splitlines()
+    assert len(lines) == 3  # one per scored risk; panel adds none
+
+
+# --- CRA-04-AC7: panel, CSP, XSS, truncation, non-embedding -----------------
+
+def test_ac7_panel_position_after_demand_above_stats():
+    html = generate_dashboard_html(_load_case('cra04_pricing_exposure')['state'])
+    assert 'Pricing, tariffs and payment — manufacturer view' in html
+    assert 'id="pricingPaymentPanel"' in html
+    assert 'id="demandCommitmentsPanel"' in html
+    assert 'id="inventoryRecoveryPanel"' in html
+    inv = html.find('id="inventoryRecoveryPanel"')
+    dem = html.find('id="demandCommitmentsPanel"')
+    price = html.find('id="pricingPaymentPanel"')
+    stats = html.find('id="statsBar"')
+    assert inv < dem < price < stats
+    assert 'Screening only; not a legal approval.' in html
+    assert 'Proposed ask — not from the contract' in html
+
+
+def test_ac7_protected_hides_proposed_ask():
+    html = generate_dashboard_html(_load_case('cra04_pricing_protected')['state'])
+    start = html.find('id="pricingPaymentPanel"')
+    assert start != -1
+    section_start = html.rfind('<section', 0, start)
+    section_end = html.find('</section>', start) + len('</section>')
+    panel = html[section_start:section_end]
+    assert 'Customer commitment stated' in panel
+    assert 'Proposed ask — not from the contract' not in panel
+
+
+def test_ac7_xss_escaped_in_panel_and_data_island():
+    payload = '<script>alert(1)</script>'
+    state = _empty_mfg_state(
+        contract_text=(
+            f'Component prices are fixed {payload}.'
+        ),
+    )
+    html = generate_dashboard_html(state)
+    assert '<script>alert(1)</script>' not in html
+    assert '&lt;script&gt;alert(1)&lt;/script&gt;' in html
+    island = _contract_data(html)
+    quote = island['pricingPayment']['topics'][0]['quotes'][0]['text']
+    assert payload in quote
+
+
+def test_ac7_csp_and_inline_script_sha256_match_baseline():
+    with open(HTML_PATH, encoding='utf-8') as handle:
+        template = handle.read()
+    html = generate_dashboard_html(_load_case('cra04_pricing_exposure')['state'])
+    assert _csp_meta(html) == _csp_meta(template)
+    assert _inline_script(html) == _inline_script(template)
+    assert hashlib.sha256(_csp_meta(template).encode()).hexdigest() == _CSP_META_SHA256
+    assert hashlib.sha256(_inline_script(template).encode()).hexdigest() == (
+        _INLINE_SCRIPT_SHA256
+    )
+    assert hashlib.sha256(_csp_meta(html).encode()).hexdigest() == _CSP_META_SHA256
+    assert hashlib.sha256(_inline_script(html).encode()).hexdigest() == (
+        _INLINE_SCRIPT_SHA256
+    )
+
+
+def test_ac7_truncated_warning_only_when_true():
+    base = _load_case('cra04_pricing_missing')['state']
+    with_flag = dict(base, local_llm={'truncated': True})
+    without_flag = dict(base, local_llm={'truncated': False})
+    truncated = (
+        'Contract text was truncated; pricing, tariff and payment terms '
+        'may be in the unread portion.'
+    )
+    assert truncated in generate_dashboard_html(with_flag)
+    assert truncated not in generate_dashboard_html(without_flag)
+    assert truncated not in generate_dashboard_html(base)
+
+
+def test_ac7_panel_does_not_embed_full_contract_text():
+    long_text = (
+        'Preamble that must not appear in the dashboard body. '
+        'Component prices are fixed for the term. '
+        'Trailing confidential appendix that must not appear either.'
+    )
+    html = generate_dashboard_html(_empty_mfg_state(contract_text=long_text))
+    assert 'Preamble that must not appear' not in html
+    assert 'Trailing confidential appendix' not in html
+    assert 'Component prices are fixed for the term.' in html
+
+
+def test_ac7_generate_dashboard_stays_standalone():
+    source = open(os.path.join(ROOT, 'generate_dashboard.py'), encoding='utf-8').read()
+    assert 'import calibration' not in source
+    assert 'from calibration' not in source
+    assert 'import local_llm' not in source
+    assert 'from local_llm' not in source
+    assert 'import tests' not in source
+    assert 'from tests' not in source
+
+
+def test_inject_requires_stats_bar():
+    with pytest.raises(ValueError, match='stats bar'):
+        inject_pricing_payment_panel(
+            '<html><main class="dashboard"></main></html>',
+            {'pricingPayment': {'unavailable': True, 'message': 'x'}},
+        )
+
+
+def test_format_panel_escapes_angle_brackets():
+    panel = format_pricing_payment_panel({
+        'unavailable': False,
+        'truncatedWarning': False,
+        'topics': [{
+            'id': 'component_cost_change',
+            'title': 'Component and material cost changes',
+            'status': 'Needs review',
+            'quotes': [{'text': 'See <b>price increase</b> here.', 'label': 'Needs review'}],
+            'proposedAsk': 'Ask <script>',
+        }],
+    })
+    assert '<b>price increase</b>' not in panel
+    assert '&lt;b&gt;price increase&lt;/b&gt;' in panel
+    assert '&lt;script&gt;' in panel
+
+
+def test_build_pricing_payment_none_for_non_manufacturing():
+    assert build_pricing_payment(
+        {'contract_type': 'default'}, load_playbook('default'), [],
+    ) is None
+    assert build_pricing_payment({}, load_playbook('default'), []) is None

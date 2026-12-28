@@ -1631,6 +1631,350 @@ def inject_demand_commitments_panel(page: str, data: dict) -> str:
     return page[:index] + panel + page[index:]
 
 
+# --- Manufacturer pricing / tariff / payment screening (CRA-04) --------------
+# Manufacturing contracts only. Deterministic sentence matching against the
+# playbook ``pricingPayment`` topics. Reuses CRA-02/CRA-03 source selection,
+# sentence splitting, and curly-apostrophe normalization. Does not change
+# scores, bands, CRA-02, CRA-03, or the audit.
+
+_PP_STATUS_NOT_FOUND = _IR_STATUS_NOT_FOUND
+_PP_STATUS_CONFLICTING = _IR_STATUS_CONFLICTING
+_PP_STATUS_EXPOSURE = _IR_STATUS_EXPOSURE
+_PP_STATUS_NEEDS_REVIEW = _IR_STATUS_NEEDS_REVIEW
+_PP_STATUS_COMMITMENT = _IR_STATUS_COMMITMENT
+_PP_LABEL_EXPOSURE = 'Manufacturer exposure'
+_PP_LABEL_COMMITMENT = 'Customer commitment'
+_PP_LABEL_NEEDS_REVIEW = 'Needs review'
+_PP_UNAVAILABLE = 'Pricing, tariff and payment check unavailable.'
+_PP_TRUNCATED = (
+    'Contract text was truncated; pricing, tariff and payment terms may be '
+    'in the unread portion.'
+)
+_PP_PANEL_FOOTER = _IR_PANEL_FOOTER
+_PP_PROPOSED_ASK_LABEL = _IR_PROPOSED_ASK_LABEL
+_PP_PANEL_TITLE = 'Pricing, tariffs and payment — manufacturer view'
+
+_PP_EXPOSURE_PHRASES = {
+    'component_cost_change': (
+        'fixed price',
+        'fixed prices',
+        'firm price',
+        'firm prices',
+        'prices are fixed',
+        'prices shall remain fixed',
+        'prices will remain fixed',
+        'no price increase',
+        'no price increases',
+        'shall not increase prices',
+        'may not increase prices',
+        'Manufacturer shall bear',
+        'Manufacturer will bear',
+        "at Manufacturer's cost",
+        "at Manufacturer's sole cost",
+    ),
+    'tariffs_duties': (
+        'Manufacturer shall bear',
+        'Manufacturer will bear',
+        'Manufacturer is responsible for',
+        'Manufacturer shall be responsible for',
+        'included in the price',
+        'included in the prices',
+        "at Manufacturer's cost",
+        'Customer shall not bear',
+        'Customer is not responsible for',
+    ),
+    'payment_timing': (
+        'net 90',
+        'net 120',
+        'ninety (90) days',
+        'one hundred twenty (120) days',
+        '120 days',
+        'may withhold',
+        'may set off',
+        'may offset',
+        'right to set off',
+        'right of set-off',
+    ),
+}
+_PP_PROTECTION_PHRASES = {
+    'component_cost_change': (
+        'Customer shall bear',
+        'Customer will bear',
+        'Customer shall pay',
+        'Customer shall reimburse',
+        'passed through to Customer',
+        'pass through to Customer',
+        'Manufacturer may adjust',
+        'Manufacturer may increase',
+    ),
+    'tariffs_duties': (
+        'Customer shall bear',
+        'Customer will bear',
+        'Customer shall pay',
+        'Customer shall reimburse',
+        'passed through to Customer',
+        'pass through to Customer',
+    ),
+    'payment_timing': (
+        'net 30',
+        'net 45',
+        'thirty (30) days',
+        'forty-five (45) days',
+        'in advance',
+        'upon shipment',
+        'interest on late',
+        'late payment interest',
+    ),
+}
+# CRA-04 uses ``may not`` (not bare ``may``) so ``Manufacturer may adjust``
+# remains a clean customer-commitment protection hit.
+_PP_COMMITMENT_EXCLUSIONS = (
+    re.compile(r'\bunless\b', re.I),
+    re.compile(r'\bexcept\b', re.I),
+    re.compile(r'\bcapped\b', re.I),
+    re.compile(r'\bup\s+to\b', re.I),
+    re.compile(r'\bsubject\s+to\b', re.I),
+    re.compile(r'\bmay\s+not\b', re.I),
+    re.compile(r'\bif\b', re.I),
+    re.compile(r'\bprovided\s+that\b', re.I),
+    re.compile(r'\bnot\b', re.I),
+    re.compile(r'\bno\b', re.I),
+    re.compile(r'\bnever\b', re.I),
+)
+
+
+def _phrase_matches_pp(sentence, phrase):
+    """Whole-word phrase match with curly-apostrophe normalization (CRA-04)."""
+    return _phrase_matches(
+        _normalize_apostrophes(sentence),
+        _normalize_apostrophes(phrase),
+    )
+
+
+def _sentence_matches_pp_topic(sentence, topic):
+    """True when ``sentence`` matches a pricing/payment topic's match terms."""
+    groups = topic.get('matchAllGroups')
+    if groups:
+        return all(
+            any(_phrase_matches_pp(sentence, term) for term in group)
+            for group in groups
+            if group
+        )
+    terms = topic.get('match') or []
+    return any(_phrase_matches_pp(sentence, term) for term in terms)
+
+
+def _pp_has_exposure(sentence, topic_id):
+    """True when the sentence matches an exposure pattern for ``topic_id``."""
+    phrases = _PP_EXPOSURE_PHRASES.get(topic_id) or ()
+    return any(_phrase_matches_pp(sentence, phrase) for phrase in phrases)
+
+
+def _pp_has_protection(sentence, topic_id):
+    """True when the sentence matches a protection pattern for ``topic_id``."""
+    phrases = _PP_PROTECTION_PHRASES.get(topic_id) or ()
+    return any(_phrase_matches_pp(sentence, phrase) for phrase in phrases)
+
+
+def _pp_commitment_clean(sentence):
+    """True when a protection sentence has none of the CRA-04 exclusion words."""
+    match_text = _normalize_apostrophes(sentence)
+    return not any(pattern.search(match_text) for pattern in _PP_COMMITMENT_EXCLUSIONS)
+
+
+def _label_pricing_sentence(sentence, topic_id):
+    """Assign a sentence label by the CRA-04 priority order for one topic."""
+    exposure = _pp_has_exposure(sentence, topic_id)
+    protection = _pp_has_protection(sentence, topic_id)
+    if exposure and protection:
+        return _PP_LABEL_NEEDS_REVIEW
+    if exposure:
+        return _PP_LABEL_EXPOSURE
+    if protection and _pp_commitment_clean(sentence):
+        return _PP_LABEL_COMMITMENT
+    return _PP_LABEL_NEEDS_REVIEW
+
+
+def _pricing_topic_status(quotes):
+    """Derive topic status from quote labels by the CRA-04 priority order."""
+    if not quotes:
+        return _PP_STATUS_NOT_FOUND
+    labels = {q['label'] for q in quotes}
+    has_exposure = _PP_LABEL_EXPOSURE in labels
+    has_commit = _PP_LABEL_COMMITMENT in labels
+    has_review = _PP_LABEL_NEEDS_REVIEW in labels
+    if has_exposure and has_commit:
+        return _PP_STATUS_CONFLICTING
+    if has_exposure:
+        return _PP_STATUS_EXPOSURE
+    if has_review:
+        return _PP_STATUS_NEEDS_REVIEW
+    if labels == {_PP_LABEL_COMMITMENT}:
+        return _PP_STATUS_COMMITMENT
+    return _PP_STATUS_NEEDS_REVIEW
+
+
+def build_pricing_payment(state, playbook, clauses):
+    """Build the manufacturer pricing/payment screening object, or ``None``.
+
+    Only manufacturing contracts receive a result. A manufacturing contract
+    whose loaded playbook lacks ``pricingPayment`` returns an unavailable
+    marker. Non-manufacturing (or missing) ``contract_type`` returns ``None``.
+    Inventory recovery and demand commitments are checked independently.
+    """
+    if state.get('contract_type') != 'manufacturing':
+        return None
+
+    config = playbook.get('pricingPayment') if isinstance(playbook, dict) else None
+    local = state.get('local_llm') if isinstance(state.get('local_llm'), dict) else {}
+    truncated = local.get('truncated') is True
+
+    if not isinstance(config, dict) or not isinstance(config.get('topics'), list):
+        return {
+            'unavailable': True,
+            'message': _PP_UNAVAILABLE,
+            'truncatedWarning': truncated,
+        }
+
+    # Reuse CRA-02/CRA-03 source selection unchanged.
+    units, source_label, note = _inventory_recovery_source(state, clauses)
+    topics_out = []
+    for topic in config['topics']:
+        if not isinstance(topic, dict):
+            continue
+        topic_id = str(topic.get('id') or '')
+        quotes = []
+        seen = set()
+        for sentence, section in units:
+            if not _sentence_matches_pp_topic(sentence, topic):
+                continue
+            quote_text = _normalize_ws(sentence)
+            key = (quote_text.lower(), section)
+            if key in seen:
+                continue
+            seen.add(key)
+            quote = {
+                'text': quote_text,
+                'label': _label_pricing_sentence(quote_text, topic_id),
+            }
+            if section:
+                quote['section'] = section
+            quotes.append(quote)
+        status = _pricing_topic_status(quotes)
+        entry = {
+            'id': topic_id,
+            'title': str(topic.get('title') or ''),
+            'status': status,
+            'quotes': quotes,
+        }
+        if status != _PP_STATUS_COMMITMENT:
+            entry['proposedAsk'] = str(topic.get('proposedAsk') or '')
+        topics_out.append(entry)
+
+    result = {
+        'unavailable': False,
+        'topics': topics_out,
+        'truncatedWarning': truncated,
+    }
+    if source_label:
+        result['sourceLabel'] = source_label
+    if note:
+        result['note'] = note
+    return result
+
+
+def format_pricing_payment_panel(pricing):
+    """Return escaped static HTML for the pricing/payment panel, or ``''``."""
+    if not pricing:
+        return ''
+
+    parts = [
+        '<section id="pricingPaymentPanel" class="card pricing-payment-panel" '
+        'aria-labelledby="pricingPaymentHeading">',
+        f'<h2 class="section-title" id="pricingPaymentHeading">'
+        f'{html.escape(_PP_PANEL_TITLE)}</h2>',
+    ]
+
+    if pricing.get('truncatedWarning'):
+        parts.append(
+            f'<p class="pricing-payment-warning">'
+            f'{html.escape(_PP_TRUNCATED)}</p>'
+        )
+
+    if pricing.get('unavailable'):
+        parts.append(
+            f'<p class="pricing-payment-note">'
+            f'{html.escape(pricing.get("message") or _PP_UNAVAILABLE)}</p>'
+        )
+    else:
+        if pricing.get('sourceLabel'):
+            parts.append(
+                f'<p class="pricing-payment-source">'
+                f'{html.escape(pricing["sourceLabel"])}</p>'
+            )
+        if pricing.get('note'):
+            parts.append(
+                f'<p class="pricing-payment-note">'
+                f'{html.escape(pricing["note"])}</p>'
+            )
+        for topic in pricing.get('topics') or []:
+            parts.append('<article class="pricing-payment-topic">')
+            parts.append(
+                f'<h3 class="pricing-payment-topic-title">'
+                f'{html.escape(topic.get("title") or "")}</h3>'
+            )
+            parts.append(
+                f'<p class="pricing-payment-status">'
+                f'{html.escape(topic.get("status") or "")}</p>'
+            )
+            for quote in topic.get('quotes') or []:
+                parts.append('<blockquote class="pricing-payment-quote">')
+                parts.append(
+                    f'<p class="pricing-payment-quote-text">'
+                    f'{html.escape(quote.get("text") or "")}</p>'
+                )
+                meta = html.escape(quote.get('label') or '')
+                section = quote.get('section') or ''
+                if section:
+                    meta = f'{meta} · {html.escape(section)}'
+                parts.append(
+                    f'<p class="pricing-payment-quote-label">{meta}</p>'
+                )
+                parts.append('</blockquote>')
+            ask = topic.get('proposedAsk')
+            if ask and topic.get('status') != _PP_STATUS_COMMITMENT:
+                parts.append(
+                    f'<p class="pricing-payment-ask">'
+                    f'<span class="pricing-payment-ask-label">'
+                    f'{html.escape(_PP_PROPOSED_ASK_LABEL)}</span>: '
+                    f'{html.escape(ask)}</p>'
+                )
+            parts.append('</article>')
+
+    parts.append(
+        f'<p class="pricing-payment-footer">'
+        f'{html.escape(_PP_PANEL_FOOTER)}</p>'
+    )
+    parts.append('</section>')
+    return ''.join(parts)
+
+
+def inject_pricing_payment_panel(page: str, data: dict) -> str:
+    """Insert the pricing/payment panel after demand commitments, above stats.
+
+    Leaves the hashed inline script and CSP meta tag untouched. Non-manufacturing
+    dashboards (no ``pricingPayment`` on ``data``) are unchanged.
+    """
+    panel = format_pricing_payment_panel(data.get('pricingPayment'))
+    if not panel:
+        return page
+    stats_marker = '<section class="stats-bar" id="statsBar">'
+    index = page.find(stats_marker)
+    if index == -1:
+        raise ValueError('dashboard stats bar is missing')
+    return page[:index] + panel + page[index:]
+
+
 def build_contract_data(state):
     """Score and enrich a pipeline state into the dashboard data object.
 
@@ -1704,6 +2048,9 @@ def build_contract_data(state):
     demand = build_demand_commitments(state, playbook, clauses)
     if demand is not None:
         data['demandCommitments'] = demand
+    pricing = build_pricing_payment(state, playbook, clauses)
+    if pricing is not None:
+        data['pricingPayment'] = pricing
     return data
 
 
@@ -1800,6 +2147,9 @@ def generate_dashboard_html(
     # Static HTML panel for manufacturing demand commitments (CRA-03), inserted
     # after the inventory panel and above the stats bar.
     result = inject_demand_commitments_panel(result, data)
+    # Static HTML panel for manufacturing pricing/tariff/payment (CRA-04),
+    # inserted after the demand panel and above the stats bar.
+    result = inject_pricing_payment_panel(result, data)
 
     _record_dashboard_audit(
         state,

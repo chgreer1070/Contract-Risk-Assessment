@@ -9,6 +9,7 @@
  * Scans:
  *   1. Default template (contract_visualization.html)
  *   2. Generated cra03_demand_exposure manufacturing dashboard
+ *   3. Generated cra04_pricing_exposure manufacturing dashboard
  *
  *   node .claude/skills/run-contract-risk-assessment/a11y.mjs
  */
@@ -72,31 +73,35 @@ async function scanPage(page, name) {
   return blocking.length;
 }
 
-function generateCra03ExposureDashboard(outPath) {
+function generateGoldenDashboard(caseStem, outPath) {
+  const casePath = resolve(ROOT, `golden/cases/${caseStem}.json`);
   const py = `
 import json, sys
 from pathlib import Path
 sys.path.insert(0, ${JSON.stringify(ROOT)})
 from generate_dashboard import generate_dashboard_html
-case = json.loads(Path(${JSON.stringify(resolve(ROOT, 'golden/cases/cra03_demand_exposure.json'))}).read_text())
+case = json.loads(Path(${JSON.stringify(casePath)}).read_text())
 html = generate_dashboard_html(case['state'])
 Path(${JSON.stringify(outPath)}).write_text(html, encoding='utf-8')
 print('wrote', ${JSON.stringify(outPath)})
 `;
   const result = spawnSync('python3', ['-c', py], { encoding: 'utf-8' });
   if (result.status !== 0) {
-    throw new Error(`Failed to generate cra03 dashboard: ${result.stderr || result.stdout}`);
+    throw new Error(`Failed to generate ${caseStem} dashboard: ${result.stderr || result.stdout}`);
   }
 }
 
 async function main() {
-  const tmp = await mkdtemp(resolve(tmpdir(), 'cra03-a11y-'));
+  const tmp = await mkdtemp(resolve(tmpdir(), 'cra04-a11y-'));
   const cra03Path = resolve(tmp, 'cra03_demand_exposure.html');
-  generateCra03ExposureDashboard(cra03Path);
+  const cra04Path = resolve(tmp, 'cra04_pricing_exposure.html');
+  generateGoldenDashboard('cra03_demand_exposure', cra03Path);
+  generateGoldenDashboard('cra04_pricing_exposure', cra04Path);
 
   const routes = {
     '/': resolve(ROOT, 'contract_visualization.html'),
     '/cra03_demand_exposure.html': cra03Path,
+    '/cra04_pricing_exposure.html': cra04Path,
   };
   const server = await startServer(routes);
   const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] });
@@ -120,10 +125,22 @@ async function main() {
   blockingTotal += await scanPage(cra03Page, 'cra03_demand_exposure dashboard');
   await cra03Page.close();
 
+  const cra04Page = await context.newPage();
+  await cra04Page.goto(`http://localhost:${PORT}/cra04_pricing_exposure.html`, {
+    waitUntil: 'networkidle', timeout: 30000,
+  });
+  await cra04Page.waitForSelector('#pricingPaymentPanel', { timeout: 15000 });
+  await cra04Page.waitForTimeout(1000);
+  blockingTotal += await scanPage(cra04Page, 'cra04_pricing_exposure dashboard');
+  await cra04Page.close();
+
   await browser.close();
   server.close();
 
-  console.log(`\nPages scanned: default template (contract_visualization.html), cra03_demand_exposure dashboard`);
+  console.log(
+    `\nPages scanned: default template (contract_visualization.html), `
+    + `cra03_demand_exposure dashboard, cra04_pricing_exposure dashboard`
+  );
   console.log(blockingTotal === 0 ? 'ACCESSIBILITY CHECK PASSED' : 'ACCESSIBILITY CHECK FAILED');
   process.exit(blockingTotal === 0 ? 0 : 1);
 }
