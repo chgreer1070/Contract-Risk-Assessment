@@ -175,7 +175,18 @@
           "days of the invoice",
           "days after invoice",
           "late payment",
-          "late payments"
+          "late payments",
+          "withhold",
+          "withholds",
+          "withheld",
+          "withholding",
+          "set off",
+          "set-off",
+          "offset",
+          "offsets",
+          "deduction",
+          "deductions",
+          "deduct"
         ],
         "proposedAsk": "Customer pays undisputed invoices within forty-five (45) days of the invoice date, late amounts accrue interest, and Manufacturer may suspend shipments for undisputed overdue amounts after notice."
       }

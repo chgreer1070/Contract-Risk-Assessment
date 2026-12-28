@@ -259,6 +259,67 @@
             font-weight: 600;
         }
 
+        /* Pricing / tariff / payment panel (CRA-04; static HTML injected by Python) */
+        .pricing-payment-panel {
+            grid-column: 1 / -1;
+        }
+        .pricing-payment-panel .section-title {
+            margin-bottom: 0.75rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+        .pricing-payment-source,
+        .pricing-payment-note,
+        .pricing-payment-warning,
+        .pricing-payment-footer {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin: 0.4rem 0;
+        }
+        .pricing-payment-warning {
+            color: var(--risk-medium-text);
+        }
+        .pricing-payment-topic {
+            margin: 1rem 0;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+        }
+        .pricing-payment-topic:first-of-type {
+            border-top: none;
+            padding-top: 0;
+        }
+        .pricing-payment-topic-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin: 0 0 0.35rem;
+        }
+        .pricing-payment-status {
+            font-weight: 600;
+            margin: 0 0 0.5rem;
+        }
+        .pricing-payment-quote {
+            margin: 0.5rem 0;
+            padding: 0.6rem 0.85rem;
+            border-left: 3px solid var(--accent);
+            background: var(--bg-secondary, transparent);
+        }
+        .pricing-payment-quote-text {
+            margin: 0 0 0.35rem;
+            font-size: 0.9rem;
+        }
+        .pricing-payment-quote-label {
+            margin: 0;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+        .pricing-payment-ask {
+            margin: 0.5rem 0 0;
+            font-size: 0.85rem;
+        }
+        .pricing-payment-ask-label {
+            font-weight: 600;
+        }
+
         .stats-bar {
             grid-column: 1 / -1;
             display: flex;
@@ -912,7 +973,7 @@
   <div>
     <h1 style="font-size:1.8rem;font-weight:700;">Contract Risk Assessment Dashboard</h1>
     <p id="headerSubtitle" style="color:var(--text-secondary);font-size:0.9rem;"></p>
-    <p id="reproStamp" class="subtitle">Playbook version: 2026-08-01. Scorer version: scorer-3x3-1. Golden-set manifest hash: 8122b9834278deeacaa808c9222e424f22cef2094d8561449a28bfd7cf16b62c.</p>
+    <p id="reproStamp" class="subtitle">Playbook version: 2026-08-01. Scorer version: scorer-3x3-1. Golden-set manifest hash: 4dc02995c223b9547e12674459967c0ffa274843d0fb8b6d523f5b0b7593425a.</p>
   </div>
   <div style="display:flex;gap:0.5rem;align-items:center;">
     <button class="export-btn" id="exportBtn" title="Export / Print" aria-label="Export or print this dashboard as PDF">Export PDF</button>

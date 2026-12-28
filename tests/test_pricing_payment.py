@@ -104,7 +104,7 @@ def _empty_mfg_state(**overrides):
     return state
 
 
-# --- CRA-04-AC1: playbook pricingPayment rules ------------------------------
+# --- Playbook rules (In-1; required for CRA-04-AC1 goldens) -----------------
 
 def test_ac1_manufacturing_playbook_pricing_payment_rules():
     with open(MFG_PLAYBOOK, encoding='utf-8') as handle:
@@ -162,6 +162,9 @@ def test_ac1_manufacturing_playbook_pricing_payment_rules():
         'invoice date', 'net 30', 'net 45', 'net 60', 'net 90', 'net 120',
         'days after the invoice', 'days of the invoice', 'days after invoice',
         'late payment', 'late payments',
+        'withhold', 'withholds', 'withheld', 'withholding',
+        'set off', 'set-off', 'offset', 'offsets',
+        'deduction', 'deductions', 'deduct',
     ]
     assert topics[2]['proposedAsk'] == (
         'Customer pays undisputed invoices within forty-five (45) days of '
@@ -170,7 +173,8 @@ def test_ac1_manufacturing_playbook_pricing_payment_rules():
     )
 
 
-# --- CRA-04-AC2 / AC3 / AC4: classification via golden cases ----------------
+# --- CRA-04-AC1..AC4: four golden cases (cuts numbering) --------------------
+# AC1 exposure, AC2 protected, AC3 missing, AC4 mixed.
 
 @pytest.mark.parametrize('stem', [
     'cra04_pricing_exposure',
@@ -178,7 +182,7 @@ def test_ac1_manufacturing_playbook_pricing_payment_rules():
     'cra04_pricing_missing',
     'cra04_pricing_mixed',
 ])
-def test_ac2_to_ac4_golden_pricing_cases(stem):
+def test_ac1_to_ac4_golden_pricing_cases(stem):
     case = _load_case(stem)
     data = build_contract_data(case['state'])
     want = case['expect']['pricingPayment']
@@ -194,7 +198,7 @@ def test_ac2_to_ac4_golden_pricing_cases(stem):
 
 
 @pytest.mark.parametrize('phrase', list(_PP_EXPOSURE_PHRASES['component_cost_change']))
-def test_ac2_every_component_cost_exposure_phrase(phrase):
+def test_ac1_every_component_cost_exposure_phrase(phrase):
     sentence = f'Any component price clause stating {phrase} applies here.'
     assert _pp_has_exposure(sentence, 'component_cost_change')
     assert _label_pricing_sentence(sentence, 'component_cost_change') == (
@@ -203,7 +207,7 @@ def test_ac2_every_component_cost_exposure_phrase(phrase):
 
 
 @pytest.mark.parametrize('phrase', list(_PP_EXPOSURE_PHRASES['tariffs_duties']))
-def test_ac2_every_tariff_exposure_phrase(phrase):
+def test_ac1_every_tariff_exposure_phrase(phrase):
     sentence = f'Regarding tariffs, {phrase} under this agreement.'
     assert _pp_has_exposure(sentence, 'tariffs_duties')
     assert _label_pricing_sentence(sentence, 'tariffs_duties') == (
@@ -212,7 +216,7 @@ def test_ac2_every_tariff_exposure_phrase(phrase):
 
 
 @pytest.mark.parametrize('phrase', list(_PP_EXPOSURE_PHRASES['payment_timing']))
-def test_ac2_every_payment_exposure_phrase(phrase):
+def test_ac1_every_payment_exposure_phrase(phrase):
     sentence = f'The payment terms include {phrase} for invoices.'
     assert _pp_has_exposure(sentence, 'payment_timing')
     assert _label_pricing_sentence(sentence, 'payment_timing') == (
@@ -221,7 +225,7 @@ def test_ac2_every_payment_exposure_phrase(phrase):
 
 
 @pytest.mark.parametrize('phrase', list(_PP_PROTECTION_PHRASES['component_cost_change']))
-def test_ac3_every_component_cost_protection_phrase(phrase):
+def test_ac2_every_component_cost_protection_phrase(phrase):
     sentence = f'{phrase} documented component price increases.'
     assert _pp_has_protection(sentence, 'component_cost_change')
     assert _label_pricing_sentence(sentence, 'component_cost_change') == (
@@ -230,7 +234,7 @@ def test_ac3_every_component_cost_protection_phrase(phrase):
 
 
 @pytest.mark.parametrize('phrase', list(_PP_PROTECTION_PHRASES['tariffs_duties']))
-def test_ac3_every_tariff_protection_phrase(phrase):
+def test_ac2_every_tariff_protection_phrase(phrase):
     sentence = f'{phrase} all tariffs after the quote.'
     assert _pp_has_protection(sentence, 'tariffs_duties')
     assert _label_pricing_sentence(sentence, 'tariffs_duties') == (
@@ -239,7 +243,7 @@ def test_ac3_every_tariff_protection_phrase(phrase):
 
 
 @pytest.mark.parametrize('phrase', list(_PP_PROTECTION_PHRASES['payment_timing']))
-def test_ac3_every_payment_protection_phrase(phrase):
+def test_ac2_every_payment_protection_phrase(phrase):
     sentence = f'Payment terms state {phrase} for undisputed invoices.'
     assert _pp_has_protection(sentence, 'payment_timing')
     assert _label_pricing_sentence(sentence, 'payment_timing') == (
@@ -247,7 +251,7 @@ def test_ac3_every_payment_protection_phrase(phrase):
     )
 
 
-def test_ac3_manufacturer_may_adjust_not_caught_by_may_not_exclusion():
+def test_ac2_manufacturer_may_adjust_not_caught_by_may_not_exclusion():
     sentence = 'Manufacturer may adjust component prices after written notice.'
     assert _pp_has_protection(sentence, 'component_cost_change')
     assert _label_pricing_sentence(sentence, 'component_cost_change') == (
@@ -255,7 +259,7 @@ def test_ac3_manufacturer_may_adjust_not_caught_by_may_not_exclusion():
     )
 
 
-def test_ac3_curly_apostrophe_matches_but_display_keeps_original():
+def test_ac1_curly_apostrophe_matches_but_display_keeps_original():
     # Curly apostrophe in Manufacturer's (U+2019)
     sentence = (
         "Price increases are absorbed at Manufacturer\u2019s cost."
@@ -284,6 +288,147 @@ def test_protection_with_exclusion_word_is_needs_review():
     topic = build_contract_data(state)['pricingPayment']['topics'][0]
     assert topic['status'] == 'Needs review'
     assert topic['quotes'][0]['label'] == 'Needs review'
+
+
+_AC1_EXPOSURE_SENTENCES = (
+    'Component prices are fixed for the term.',
+    'Manufacturer shall bear all tariffs after the quote.',
+    'Payment terms are net 90 from the invoice date.',
+)
+_AC2_PROTECTED_SENTENCES = (
+    'Customer shall bear documented component price increases.',
+    'Customer shall pay all tariffs and duties.',
+    'Customer shall pay each invoice within thirty (30) days.',
+)
+_AC4_MIXED_SENTENCE = (
+    'Customer shall pay each undisputed invoice within thirty (30) days '
+    'after the invoice date, and Manufacturer shall bear tariffs.'
+)
+
+
+def test_ac1_exact_exposure_sentences_are_in_fixture_and_classify():
+    case = _load_case('cra04_pricing_exposure')
+    text = case['state']['contract_text']
+    data = build_contract_data(case['state'])
+    topics = {t['id']: t for t in data['pricingPayment']['topics']}
+    for sentence, topic_id in zip(
+        _AC1_EXPOSURE_SENTENCES,
+        ('component_cost_change', 'tariffs_duties', 'payment_timing'),
+        strict=True,
+    ):
+        assert sentence in text
+        quotes = {q['text']: q['label'] for q in topics[topic_id]['quotes']}
+        assert quotes[sentence] == 'Manufacturer exposure'
+        assert topics[topic_id]['status'] == 'Exposure — negotiate before signing'
+
+
+def test_ac2_exact_protected_sentences_are_in_fixture_and_classify():
+    case = _load_case('cra04_pricing_protected')
+    text = case['state']['contract_text']
+    data = build_contract_data(case['state'])
+    topics = {t['id']: t for t in data['pricingPayment']['topics']}
+    for sentence, topic_id in zip(
+        _AC2_PROTECTED_SENTENCES,
+        ('component_cost_change', 'tariffs_duties', 'payment_timing'),
+        strict=True,
+    ):
+        assert sentence in text
+        quotes = {q['text']: q['label'] for q in topics[topic_id]['quotes']}
+        assert quotes[sentence] == 'Customer commitment'
+        assert topics[topic_id]['status'] == 'Customer commitment stated'
+        assert 'proposedAsk' not in topics[topic_id]
+
+
+def test_ac4_exact_mixed_sentence_is_in_fixture():
+    case = _load_case('cra04_pricing_mixed')
+    assert _AC4_MIXED_SENTENCE in case['state']['contract_text']
+
+
+def test_ac4_invoice_payment_does_not_protect_tariffs():
+    sentence = (
+        'Customer shall pay each undisputed invoice within thirty (30) days '
+        'after the invoice date, and Manufacturer shall bear tariffs.'
+    )
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    payment = data['pricingPayment']['topics'][2]
+    tariffs = data['pricingPayment']['topics'][1]
+    assert payment['status'] == 'Customer commitment stated'
+    assert payment['quotes'][0]['label'] == 'Customer commitment'
+    assert tariffs['status'] == 'Exposure — negotiate before signing'
+    assert tariffs['quotes'][0]['label'] == 'Manufacturer exposure'
+    assert tariffs.get('proposedAsk')
+    assert 'proposedAsk' not in payment
+
+
+def test_customer_shall_pay_all_tariffs_is_commitment():
+    sentence = 'Customer shall pay all tariffs and duties.'
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    tariffs = data['pricingPayment']['topics'][1]
+    assert tariffs['status'] == 'Customer commitment stated'
+    assert tariffs['quotes'][0]['label'] == 'Customer commitment'
+    assert 'proposedAsk' not in tariffs
+
+
+def test_comma_separated_tariff_payment_still_counts_as_protection():
+    sentence = 'Customer shall pay, when assessed, all tariffs and duties.'
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    tariffs = data['pricingPayment']['topics'][1]
+    assert tariffs['status'] == 'Customer commitment stated'
+    assert tariffs['quotes'][0]['label'] == 'Customer commitment'
+
+
+def test_listed_component_prices_are_not_cost_increase_protection():
+    sentence = 'Customer shall pay the component prices listed in Schedule A.'
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['pricingPayment']['topics'][0]
+    assert topic['status'] != 'Customer commitment stated'
+    assert topic['quotes'][0]['label'] != 'Customer commitment'
+    assert topic.get('proposedAsk')
+
+
+@pytest.mark.parametrize('sentence', [
+    'Late payment interest is waived.',
+    'There is no late payment interest.',
+    'Customer pays without interest on overdue amounts for late payment.',
+    'Late payment shall not accrue interest.',
+])
+def test_waived_or_negated_late_payment_interest_is_not_protection(sentence):
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['pricingPayment']['topics'][2]
+    assert topic['status'] != 'Customer commitment stated'
+    assert all(q['label'] != 'Customer commitment' for q in topic['quotes'])
+    assert topic.get('proposedAsk')
+
+
+@pytest.mark.parametrize('sentence', [
+    'Customer may withhold payment of disputed amounts.',
+    'Customer may set off amounts owed by Manufacturer.',
+    'Customer may offset disputed sums.',
+    'Customer may deduct amounts from sums otherwise due.',
+])
+def test_standalone_withholding_or_setoff_is_payment_exposure(sentence):
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['pricingPayment']['topics'][2]
+    assert topic['status'] == 'Exposure — negotiate before signing'
+    assert [q['text'] for q in topic['quotes']] == [sentence]
+    assert topic['quotes'][0]['label'] == 'Manufacturer exposure'
+    assert topic.get('proposedAsk')
+
+
+def test_net_30_plus_standalone_withhold_keeps_exposure_quote():
+    text = (
+        'Payment terms are net 30. '
+        'Customer may withhold payment of disputed amounts.'
+    )
+    data = build_contract_data(_empty_mfg_state(contract_text=text))
+    topic = data['pricingPayment']['topics'][2]
+    assert topic['status'] == 'Conflicting terms — review before signing'
+    labels = {q['text']: q['label'] for q in topic['quotes']}
+    assert labels['Payment terms are net 30.'] == 'Customer commitment'
+    assert labels['Customer may withhold payment of disputed amounts.'] == (
+        'Manufacturer exposure'
+    )
+    assert topic.get('proposedAsk')
 
 
 # --- CRA-04-AC5: non-manufacturing / fallback / independence ----------------
@@ -460,6 +605,16 @@ def test_ac6_manufacturing_msa_scores_bands_and_audit_count(tmp_path):
 
 
 # --- CRA-04-AC7: panel, CSP, XSS, truncation, non-embedding -----------------
+
+def test_pricing_panel_css_spans_dashboard_grid():
+    with open(HTML_PATH, encoding='utf-8') as handle:
+        template = handle.read()
+    assert '.pricing-payment-panel' in template
+    assert re.search(
+        r'\.pricing-payment-panel\s*\{[^}]*grid-column:\s*1\s*/\s*-1',
+        template,
+    )
+
 
 def test_ac7_panel_position_after_demand_above_stats():
     html = generate_dashboard_html(_load_case('cra04_pricing_exposure')['state'])

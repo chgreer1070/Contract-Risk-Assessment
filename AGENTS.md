@@ -141,9 +141,10 @@ These are exactly the CI jobs. Everything runs on CPU with no network or model.
   escaped panel titled "Pricing, tariffs and payment — manufacturer view"
   (`#pricingPaymentPanel`) immediately after the demand panel and above the
   stats bar. Each manufacturer panel (`inventoryRecovery`, `demandCommitments`,
-  `pricingPayment`) checks its own playbook object independently. Does not
-  change scores, bands, CRA-02, CRA-03, CSP, the hashed inline script, or audit
-  record counts. Golden fixtures: `cra04_pricing_exposure`,
+  `pricingPayment`) checks its own playbook object independently. The panel
+  uses the same full-width `grid-column: 1 / -1` rule as the CRA-02/CRA-03
+  panels. Does not change scores, bands, CRA-02, CRA-03, CSP, the hashed
+  inline script, or audit record counts. Golden fixtures: `cra04_pricing_exposure`,
   `cra04_pricing_protected`, `cra04_pricing_missing`, `cra04_pricing_mixed`. The
   axe-core CI script scans the default template, `cra03_demand_exposure`, and
   `cra04_pricing_exposure`.

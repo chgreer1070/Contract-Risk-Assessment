@@ -1694,6 +1694,16 @@ _PP_EXPOSURE_PHRASES = {
         'may offset',
         'right to set off',
         'right of set-off',
+        'may deduct',
+        'right to deduct',
+        'right of deduction',
+        'withhold payment',
+        'withholds payment',
+        'withheld payment',
+        'set off',
+        'set-off',
+        'right to offset',
+        'right of offset',
     ),
 }
 _PP_PROTECTION_PHRASES = {
@@ -1726,6 +1736,41 @@ _PP_PROTECTION_PHRASES = {
         'late payment interest',
     ),
 }
+# Customer pay/bear/reimburse is protection only when the same clause
+# allocates a cost change (not ordinary Schedule A prices) or a tariff.
+_PP_CUSTOMER_PAY_PROTECTION = (
+    'Customer shall bear',
+    'Customer will bear',
+    'Customer shall pay',
+    'Customer shall reimburse',
+)
+_PP_COST_CHANGE_SCOPE_RE = re.compile(
+    r'(?:'
+    r'\bcost\s+increases?\b|\bprice\s+increases?\b|\bprice\s+adjustments?\b|'
+    r'\bcost\s+changes?\b|\bprice\s+changes?\b|'
+    r'\bpass(?:ed)?[\s-]+through\b|\bsurcharges?\b|\bPPV\b|'
+    r'\bmarket[\s-]+changes?\b'
+    r')',
+    re.I,
+)
+_PP_TARIFF_SCOPE_RE = re.compile(
+    r'\b(?:tariffs?|dut(?:y|ies)|customs|import\s+tax(?:es)?|'
+    r'trade\s+remed(?:y|ies)|trade\s+charges?)\b',
+    re.I,
+)
+_PP_INTEREST_PROTECTION = (
+    'interest on late',
+    'late payment interest',
+)
+_PP_INTEREST_WAIVER_RES = (
+    re.compile(r'\bwaiv(?:e|ed|es|er|ing)\b', re.I),
+    re.compile(r'\bno\s+late\s+payment\s+interest\b', re.I),
+    re.compile(r'\bwithout\s+interest\b', re.I),
+    re.compile(r'\bshall\s+not\s+accrue\s+interest\b', re.I),
+    re.compile(r'\bwill\s+not\s+accrue\s+interest\b', re.I),
+    re.compile(r'\bdoes\s+not\s+accrue\s+interest\b', re.I),
+    re.compile(r'\bno\s+interest\b', re.I),
+)
 # CRA-04 uses ``may not`` (not bare ``may``) so ``Manufacturer may adjust``
 # remains a clean customer-commitment protection hit.
 _PP_COMMITMENT_EXCLUSIONS = (
@@ -1770,10 +1815,68 @@ def _pp_has_exposure(sentence, topic_id):
     return any(_phrase_matches_pp(sentence, phrase) for phrase in phrases)
 
 
+def _pp_clauses(sentence):
+    """Split a sentence into clauses for scoped CRA-04 protection matching.
+
+    Split on semicolons and coordinating conjunctions, not every comma, so
+    ``Customer shall pay, when assessed, all tariffs`` stays one clause while
+    ``..., and Manufacturer shall bear tariffs`` does not lend invoice-payment
+    language to the tariff topic.
+    """
+    text = _normalize_apostrophes(sentence)
+    parts = re.split(
+        r'\s*(?:;+|,\s*(?:and|or|but)\b|\b(?:and|or|but)\b)\s*',
+        text,
+        flags=re.I,
+    )
+    return [part.strip() for part in parts if part.strip()]
+
+
+def _pp_interest_waived(sentence):
+    """True when late-payment interest is waived or otherwise negated."""
+    match_text = _normalize_apostrophes(sentence)
+    return any(pattern.search(match_text) for pattern in _PP_INTEREST_WAIVER_RES)
+
+
 def _pp_has_protection(sentence, topic_id):
-    """True when the sentence matches a protection pattern for ``topic_id``."""
+    """True when the sentence matches a protection pattern for ``topic_id``.
+
+    Tariff and component-cost ``Customer shall pay/bear`` hits are scoped to
+    the clause that actually allocates tariffs or cost changes, so invoice
+    payment language is not treated as pricing protection.
+    """
     phrases = _PP_PROTECTION_PHRASES.get(topic_id) or ()
-    return any(_phrase_matches_pp(sentence, phrase) for phrase in phrases)
+    if topic_id == 'payment_timing':
+        for phrase in phrases:
+            if not _phrase_matches_pp(sentence, phrase):
+                continue
+            if phrase in _PP_INTEREST_PROTECTION and _pp_interest_waived(sentence):
+                continue
+            return True
+        return False
+
+    clauses = _pp_clauses(sentence)
+    for phrase in phrases:
+        if not _phrase_matches_pp(sentence, phrase):
+            continue
+        if topic_id == 'tariffs_duties':
+            if any(
+                _phrase_matches_pp(clause, phrase)
+                and _PP_TARIFF_SCOPE_RE.search(clause)
+                for clause in clauses
+            ):
+                return True
+            continue
+        if (
+            topic_id == 'component_cost_change'
+            and phrase in _PP_CUSTOMER_PAY_PROTECTION
+        ):
+            match_text = _normalize_apostrophes(sentence)
+            if _PP_COST_CHANGE_SCOPE_RE.search(match_text):
+                return True
+            continue
+        return True
+    return False
 
 
 def _pp_commitment_clean(sentence):
