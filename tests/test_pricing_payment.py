@@ -171,6 +171,8 @@ def test_ac1_manufacturing_playbook_pricing_payment_rules():
         'payment terms', 'pay each invoice', 'pay undisputed invoices',
         'invoice date', 'net 30', 'net 45', 'net 60', 'net 90', 'net 120',
         'days after the invoice', 'days of the invoice', 'days after invoice',
+        'days of receipt', 'due within', 'ninety (90) days',
+        'one hundred twenty (120) days', '120 days',
         'late payment', 'late payments',
         'withhold', 'withholds', 'withheld', 'withholding',
         'set off', 'set-off', 'offset', 'offsets',
@@ -543,6 +545,43 @@ def test_negated_setoff_plus_withhold_keeps_payment_exposure():
         'Customer shall have no right of set-off, but Customer may withhold '
         'payment of disputed amounts.'
     )
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['pricingPayment']['topics'][2]
+    assert topic['status'] == 'Exposure — negotiate before signing'
+    assert topic['quotes'][0]['label'] == 'Manufacturer exposure'
+    assert topic.get('proposedAsk')
+
+
+def test_qualified_no_setoff_carveout_is_payment_exposure():
+    sentence = (
+        'Customer shall have no right of set-off except for amounts owed '
+        'by Manufacturer.'
+    )
+    data = build_contract_data(_empty_mfg_state(contract_text=sentence))
+    topic = data['pricingPayment']['topics'][2]
+    assert topic['status'] == 'Exposure — negotiate before signing'
+    assert topic['quotes'][0]['label'] == 'Manufacturer exposure'
+    assert topic.get('proposedAsk')
+
+
+def test_extended_due_within_window_conflicts_with_net_30():
+    text = (
+        'Payment terms are net 30. '
+        'Payment is due within ninety (90) days of receipt.'
+    )
+    data = build_contract_data(_empty_mfg_state(contract_text=text))
+    topic = data['pricingPayment']['topics'][2]
+    assert topic['status'] == 'Conflicting terms — review before signing'
+    labels = {q['text']: q['label'] for q in topic['quotes']}
+    assert labels['Payment terms are net 30.'] == 'Customer commitment'
+    assert labels[
+        'Payment is due within ninety (90) days of receipt.'
+    ] == 'Manufacturer exposure'
+    assert topic.get('proposedAsk')
+
+
+def test_numeric_due_within_sixty_days_is_payment_exposure():
+    sentence = 'Payment is due within 60 days of receipt.'
     data = build_contract_data(_empty_mfg_state(contract_text=sentence))
     topic = data['pricingPayment']['topics'][2]
     assert topic['status'] == 'Exposure — negotiate before signing'

@@ -1790,6 +1790,37 @@ _PP_PAYMENT_OBLIGATION_RE = re.compile(
     r'remit|remits|remitted|remittance)\b',
     re.I,
 )
+# A no-set-off prohibition with a carve-out still leaves Customer a
+# withholding / set-off path, so it is not an unqualified commitment.
+_PP_SETOFF_CARVEOUT_RE = re.compile(
+    r'(?:'
+    r'no\s+right\s+(?:of|to)\s+(?:set[\s-]?off|offset)|'
+    r'without\s+(?:a\s+|any\s+)?(?:right\s+(?:of|to)\s+)?'
+    r'(?:set[\s-]?off|offset)'
+    r')'
+    r'[^.]{0,120}?'
+    r'\b(?:except(?:\s+for)?|other\s+than|unless|save\s+for)\b',
+    re.I,
+)
+_PP_EXTENDED_PAYMENT_RE = re.compile(
+    r'\b(?:due\s+)?within\s+(?:'
+    r'(?P<num>\d{2,3})\s*(?:\([^)]+\)\s*)?|'
+    r'(?P<spoken>'
+    r'forty[- ](?:six|seven|eight|nine)|'
+    r'fifty(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|'
+    r'sixty(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|'
+    r'seventy(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|'
+    r'eighty(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|'
+    r'ninety(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|'
+    r'one[- ]hundred(?:[- ](?:and[- ])?'
+    r'(?:one|two|three|four|five|six|seven|eight|nine|ten|'
+    r'eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|'
+    r'eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|'
+    r'eighty|ninety))?'
+    r')\s*(?:\([^)]+\)\s*)?'
+    r')days?\b',
+    re.I,
+)
 _PP_INTEREST_WAIVER_RES = (
     re.compile(r'\bwaiv(?:e|ed|es|er|ing)\b', re.I),
     re.compile(r'\bno\s+late\s+payment\s+interest\b', re.I),
@@ -1894,7 +1925,12 @@ def _sentence_matches_pp_topic(sentence, topic):
             if group
         )
     terms = topic.get('match') or []
-    return any(_phrase_matches_pp(sentence, term) for term in terms)
+    if any(_phrase_matches_pp(sentence, term) for term in terms):
+        return True
+    return (
+        str(topic.get('id') or '') == 'payment_timing'
+        and _pp_extended_payment_window(sentence)
+    )
 
 
 def _pp_payment_right_negated(sentence):
@@ -1905,11 +1941,30 @@ def _pp_payment_right_negated(sentence):
     )
 
 
+def _pp_setoff_carveout(sentence):
+    """True when a no-set-off prohibition is qualified by an exception."""
+    match_text = _normalize_apostrophes(sentence)
+    return bool(_PP_SETOFF_CARVEOUT_RE.search(match_text))
+
+
+def _pp_extended_payment_window(sentence):
+    """True when a due/within window is longer than forty-five days."""
+    match_text = _normalize_apostrophes(sentence)
+    match = _PP_EXTENDED_PAYMENT_RE.search(match_text)
+    if not match:
+        return False
+    if match.group('num'):
+        return int(match.group('num')) > 45
+    return bool(match.group('spoken'))
+
+
 def _pp_has_exposure(sentence, topic_id):
     """True when the sentence matches an exposure pattern for ``topic_id``."""
     phrases = _PP_EXPOSURE_PHRASES.get(topic_id) or ()
     if topic_id != 'payment_timing':
         return any(_phrase_matches_pp(sentence, phrase) for phrase in phrases)
+    if _pp_setoff_carveout(sentence) or _pp_extended_payment_window(sentence):
+        return True
     clauses = _pp_clauses(sentence)
     for phrase in phrases:
         if phrase in _PP_PAYMENT_RIGHT_EXPOSURE:
@@ -2024,6 +2079,7 @@ def _label_pricing_sentence(sentence, topic_id):
     if (
         topic_id == 'payment_timing'
         and not exposure
+        and not _pp_setoff_carveout(sentence)
         and any(
             _pp_payment_right_negated(clause)
             for clause in _pp_clauses(sentence)
