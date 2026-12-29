@@ -1896,6 +1896,7 @@ _PP_COMMITMENT_EXCLUSIONS = (
     re.compile(r'\bunless\b', re.I),
     re.compile(r'\bexcept\b', re.I),
     re.compile(r'\bcapped\b', re.I),
+    re.compile(r'\b(?:limited\s+to|not\s+exceed|maximum|ceiling)\b', re.I),
     re.compile(r'\bup\s+to\b', re.I),
     re.compile(r'\bsubject\s+to\b', re.I),
     re.compile(r'\bmay\s+not\b', re.I),
@@ -1915,8 +1916,32 @@ def _phrase_matches_pp(sentence, phrase):
     )
 
 
+# A delivery/notice clock does not become a payment clock merely because
+# both use "within N days of receipt". Keep genuine invoice quotes for review.
+_PP_PAYMENT_CONTEXT_RE = re.compile(
+    r'\b(?:pay|pays|paid|payable|payments?|invoice[sd]?|remit\w*|remittance|'
+    r'net\s+\d+|withhold\w*|withheld|set[\s-]?off|offset\w*|deduct\w*)\b',
+    re.I,
+)
+_PP_PAYMENT_CLOCK_RE = re.compile(
+    r'\b(?:pay|pays|paid|payable|payments?|remit\w*|remittance|net\s+\d+)\b',
+    re.I,
+)
+_PP_CUSTOMER_RIGHT_HOLDER_RE = re.compile(
+    r'\b(?:customer|buyer|purchaser)\s+(?:shall|will|may|must|has|is)\b',
+    re.I,
+)
+_PP_SUPPLIER_RIGHT_HOLDER_RE = re.compile(
+    r'\b(?:manufacturer|supplier|seller|contractor)\s+(?:shall|will|may|must|has|is)\b',
+    re.I,
+)
+_PP_COST_INCREASE_RE = re.compile(r'\b(?:cost|price)\s+(?:increases?|changes?)\b|\bincreased\s+(?:costs?|prices?)\b', re.I)
+
+
 def _sentence_matches_pp_topic(sentence, topic):
     """True when ``sentence`` matches a pricing/payment topic's match terms."""
+    if str(topic.get('id') or '') == 'payment_timing' and not _PP_PAYMENT_CONTEXT_RE.search(sentence):
+        return False
     groups = topic.get('matchAllGroups')
     if groups:
         return all(
@@ -1949,13 +1974,15 @@ def _pp_setoff_carveout(sentence):
 
 def _pp_extended_payment_window(sentence):
     """True when a due/within window is longer than forty-five days."""
-    match_text = _normalize_apostrophes(sentence)
-    match = _PP_EXTENDED_PAYMENT_RE.search(match_text)
-    if not match:
-        return False
-    if match.group('num'):
-        return int(match.group('num')) > 45
-    return bool(match.group('spoken'))
+    for clause in _pp_clauses(sentence):
+        if not _PP_PAYMENT_CLOCK_RE.search(clause):
+            continue
+        for match in _PP_EXTENDED_PAYMENT_RE.finditer(clause):
+            if match.group('num') and int(match.group('num')) > 45:
+                return True
+            if match.group('spoken'):
+                return True
+    return False
 
 
 def _pp_has_exposure(sentence, topic_id):
@@ -1976,7 +2003,11 @@ def _pp_has_exposure(sentence, topic_id):
                 return True
             continue
         if _phrase_matches_pp(sentence, phrase):
-            return True
+            if phrase.startswith('net ') or any(
+                _phrase_matches_pp(clause, phrase) and _PP_PAYMENT_CLOCK_RE.search(clause)
+                for clause in clauses
+            ):
+                return True
     return False
 
 
@@ -2048,6 +2079,15 @@ def _pp_has_protection(sentence, topic_id):
             ):
                 return True
             continue
+        if topic_id == 'component_cost_change' and phrase in (
+            'passed through to Customer', 'pass through to Customer',
+        ):
+            if any(
+                _phrase_matches_pp(clause, phrase) and _PP_COST_INCREASE_RE.search(clause)
+                for clause in clauses
+            ):
+                return True
+            continue
         if (
             topic_id == 'component_cost_change'
             and phrase in _PP_MANUFACTURER_ADJUST_PROTECTION
@@ -2082,6 +2122,8 @@ def _label_pricing_sentence(sentence, topic_id):
         and not _pp_setoff_carveout(sentence)
         and any(
             _pp_payment_right_negated(clause)
+            and _PP_CUSTOMER_RIGHT_HOLDER_RE.search(clause)
+            and not _PP_SUPPLIER_RIGHT_HOLDER_RE.search(clause)
             for clause in _pp_clauses(sentence)
         )
     ):
