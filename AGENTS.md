@@ -121,19 +121,46 @@ These are exactly the CI jobs. Everything runs on CPU with no network or model.
   `cra02_inventory_exposure`, `cra02_inventory_protected`,
   `cra02_inventory_missing`, `cra02_inventory_mixed`.
 - **Demand commitments (CRA-03):** manufacturing dashboards only. The
-  `demandCommitments` object on `playbooks/manufacturing.json` (version
-  `2026-12-28-cra03`) drives a deterministic sentence screen for forecast
-  commitments, long-lead components, and rescheduling/order cancellation. It
-  reuses CRA-02 source selection and sentence splitting; curly apostrophes are
+  `demandCommitments` object on `playbooks/manufacturing.json` drives a
+  deterministic sentence screen for forecast commitments, long-lead components,
+  and rescheduling/order cancellation. It reuses CRA-02 source selection and
+  sentence splitting; curly apostrophes are normalized for matching only.
+  `generate_dashboard_html` injects a static escaped panel titled "Forecast and
+  order commitments — manufacturer view" (`#demandCommitmentsPanel`) immediately
+  after the inventory panel and above the stats bar. Each manufacturer panel
+  checks its own playbook object independently. Does not change scores, bands,
+  CRA-02, CSP, the hashed inline script, or audit record counts. Golden
+  fixtures: `cra03_demand_exposure`, `cra03_demand_protected`,
+  `cra03_demand_missing`, `cra03_demand_mixed`.
+- **Pricing, tariffs and payment (CRA-04):** manufacturing dashboards only. The
+  `pricingPayment` object on `playbooks/manufacturing.json` (version
+  `2026-12-28-cra04`) drives a deterministic sentence screen for component and
+  material cost changes, tariffs and duties, and payment timing. It reuses
+  CRA-03 source selection and sentence splitting; curly apostrophes are
   normalized for matching only. `generate_dashboard_html` injects a static
-  escaped panel titled "Forecast and order commitments — manufacturer view"
-  (`#demandCommitmentsPanel`) immediately after the inventory panel and above
-  the stats bar. Each manufacturer panel checks its own playbook object
-  independently. Does not change scores, bands, CRA-02, CSP, the hashed inline
-  script, or audit record counts. Golden fixtures: `cra03_demand_exposure`,
-  `cra03_demand_protected`, `cra03_demand_missing`, `cra03_demand_mixed`. The
-  axe-core CI script scans both the default template and a generated
-  `cra03_demand_exposure` dashboard.
+  escaped panel titled "Pricing, tariffs and payment — manufacturer view"
+  (`#pricingPaymentPanel`) immediately after the demand panel and above the
+  stats bar. Each manufacturer panel (`inventoryRecovery`, `demandCommitments`,
+  `pricingPayment`) checks its own playbook object independently. The panel
+  reuses the CRA-03 `demand-commitments-*` CSS classes so the template
+  `<style>` block, CSP meta, and hashed inline script stay byte-identical to
+  the CRA-03 baseline. Does not change scores, bands, CRA-02, CRA-03, CSP, the
+  hashed inline script, or audit record counts. Golden fixtures:
+  `cra04_pricing_exposure`, `cra04_pricing_protected`, `cra04_pricing_missing`,
+  `cra04_pricing_mixed`. The axe-core CI script scans the default template,
+  `cra03_demand_exposure`, and `cra04_pricing_exposure`.
+- **CRA-04 commitments need positive proof (`cra04-eligibility-1`):** `_pp_prove`
+  is the only route to a "Customer commitment" label. It must parse a binding
+  duty, the covered costs and a recovery that is not partial, using a closed
+  vocabulary; an unknown word leaves the sentence at "Needs review". The rest of
+  the supplied text is then checked, and a sentence that puts the same cost on
+  Manufacturer is quoted and withholds the commitment. The older phrase screens
+  can only veto. To support new wording, extend the grammar and add a paired
+  case that must stay "Needs review"; do not add another denial phrase. Each
+  topic carries `eligibility` records (scope, basis, extent, reasons) and the
+  panel states them. `tests/pricing_eligibility_oracle.json` is frozen: change
+  an expected result only with a documented reason. Wording with no "all" or
+  "100%" still counts and the panel says so (`_PP_ACCEPT_UNSTATED_EXTENT`).
 - **Calibration:** `generate_dashboard.py` applies a calibrator only if
   `calibration/calibrator.json` (or `$CONTRACT_RISK_CALIBRATOR`) exists. Never
   commit a calibrator fitted on the synthetic seed dataset.

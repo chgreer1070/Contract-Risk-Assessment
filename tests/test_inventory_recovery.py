@@ -76,7 +76,7 @@ def test_ac1_manufacturing_playbook_inventory_recovery_rules():
     with open(MFG_PLAYBOOK, encoding='utf-8') as handle:
         on_disk = json.load(handle)
     pb = load_playbook('manufacturing')
-    assert pb['version'] == on_disk['version'] == '2026-12-28-cra03'
+    assert pb['version'] == on_disk['version'] == '2026-12-28-cra04'
     assert pb['version'] != '2026-12-28'
     assert pb['version'] != '2026-12-24'
     assert len(pb['entries']) == 15

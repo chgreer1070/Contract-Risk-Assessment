@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-28-cra03",
+  "version": "2026-12-28-cra04",
   "appliesTo": ["manufacturing"],
   "inventoryRecovery": {
     "topics": [
@@ -116,6 +116,96 @@
           "order cancellations"
         ],
         "proposedAsk": "Customer may reschedule or cancel firm orders only within agreed time limits and reimburses Manufacturer for resulting supplier cancellation, storage and production costs."
+      }
+    ]
+  },
+  "pricingPayment": {
+    "topics": [
+      {
+        "id": "component_cost_change",
+        "title": "Component and material cost changes",
+        "match": [
+          "price adjustment",
+          "price adjustments",
+          "price increase",
+          "price increases",
+          "cost increase",
+          "cost increases",
+          "component price",
+          "component prices",
+          "material cost",
+          "material costs",
+          "component cost",
+          "component costs",
+          "raw material",
+          "raw materials",
+          "fixed price",
+          "fixed prices",
+          "fixed pricing",
+          "firm price",
+          "firm prices",
+          "prices are fixed",
+          "prices shall remain fixed",
+          "prices will remain fixed",
+          "no price increase",
+          "no price increases",
+          "shall not increase prices",
+          "may not increase prices"
+        ],
+        "proposedAsk": "Manufacturer may adjust prices for documented increases in component, material, labor or freight costs, on written notice, without a cap that leaves the increase with Manufacturer."
+      },
+      {
+        "id": "tariffs_duties",
+        "title": "Tariffs and duties",
+        "match": [
+          "tariff",
+          "tariffs",
+          "duty",
+          "duties",
+          "customs",
+          "import tax",
+          "import taxes",
+          "trade remedy",
+          "trade remedies"
+        ],
+        "proposedAsk": "Customer bears tariffs, duties and similar trade charges imposed or increased after the quote, and prices adjust when those charges change."
+      },
+      {
+        "id": "payment_timing",
+        "title": "Payment timing",
+        "match": [
+          "payment terms",
+          "pay each invoice",
+          "pay undisputed invoices",
+          "invoice date",
+          "net 30",
+          "net 45",
+          "net 60",
+          "net 90",
+          "net 120",
+          "days after the invoice",
+          "days of the invoice",
+          "days after invoice",
+          "days of receipt",
+          "due within",
+          "ninety (90) days",
+          "one hundred twenty (120) days",
+          "120 days",
+          "late payment",
+          "late payments",
+          "withhold",
+          "withholds",
+          "withheld",
+          "withholding",
+          "set off",
+          "set-off",
+          "offset",
+          "offsets",
+          "deduction",
+          "deductions",
+          "deduct"
+        ],
+        "proposedAsk": "Customer pays undisputed invoices within forty-five (45) days of the invoice date, late amounts accrue interest, and Manufacturer may suspend shipments for undisputed overdue amounts after notice."
       }
     ]
   },

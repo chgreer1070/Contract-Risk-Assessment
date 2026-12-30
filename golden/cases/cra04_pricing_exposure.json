@@ -1,0 +1,78 @@
+{
+  "name": "cra04_pricing_exposure",
+  "id": "cra04_pricing_exposure",
+  "state": {
+    "contract_type": "manufacturing",
+    "contract_text": "This Manufacturing Services Agreement is between Manufacturer and Customer.\n\nComponent prices use a fixed price with no relief for Manufacturer.\nMaterial costs use fixed prices for the full term.\nThe component cost schedule is a firm price.\nRaw material purchases use firm prices only.\nComponent prices are fixed for the term.\nComponent prices shall remain fixed despite market moves.\nComponent prices will remain fixed after award.\nThere is no price increase right for material costs.\nThere are no price increases for component costs.\nManufacturer shall not increase prices for raw materials.\nManufacturer may not increase prices for component prices.\nManufacturer shall bear any cost increase on components.\nManufacturer will bear any price adjustment on materials.\nPrice increases are absorbed at Manufacturer's cost.\nCost increases remain at Manufacturer's sole cost.\n\nManufacturer shall bear all tariffs after the quote.\nManufacturer will bear all duties and customs charges.\nManufacturer is responsible for every import tax.\nManufacturer shall be responsible for trade remedies.\nAll tariffs are included in the price.\nAll duties are included in the prices.\nTrade remedy charges stay at Manufacturer's cost.\nCustomer shall not bear tariffs or customs fees.\nCustomer is not responsible for import taxes.\n\nPayment terms are net 90 from the invoice date.\nCustomer shall pay each invoice on net 120 terms.\nCustomer must pay undisputed invoices within ninety (90) days.\nCustomer may pay within one hundred twenty (120) days of the invoice date.\nLate payments may run 120 days after invoice without default.\nCustomer may withhold amounts under the payment terms.\nCustomer may set off claims against the invoice date balance.\nCustomer may offset disputes under the payment terms.\nCustomer has a right to set off against late payments.\nCustomer retains a right of set-off on each invoice date.\n\nLiability is capped as set out elsewhere.",
+    "key_clauses_data": [],
+    "risk_assessment_data": [],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 0,
+    "weightedRiskScore": 0.0,
+    "pricingPayment": {
+      "unavailable": false,
+      "topics": [
+        {
+          "id": "component_cost_change",
+          "title": "Component and material cost changes",
+          "status": "Exposure — negotiate before signing",
+          "quoteLabels": [
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure"
+          ],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "tariffs_duties",
+          "title": "Tariffs and duties",
+          "status": "Exposure — negotiate before signing",
+          "quoteLabels": [
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure"
+          ],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "payment_timing",
+          "title": "Payment timing",
+          "status": "Exposure — negotiate before signing",
+          "quoteLabels": [
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure",
+            "Manufacturer exposure"
+          ],
+          "hasProposedAsk": true
+        }
+      ]
+    }
+  }
+}

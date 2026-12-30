@@ -1,0 +1,67 @@
+{
+  "name": "cra04_pricing_protected",
+  "id": "cra04_pricing_protected",
+  "state": {
+    "contract_type": "manufacturing",
+    "contract_text": "This Manufacturing Services Agreement covers assembly services.\n\nCustomer shall bear documented component price increases.\nCustomer will bear material cost increases after notice.\nCustomer shall pay each cost increase on raw materials.\nCustomer shall reimburse Manufacturer for component cost changes.\nComponent price changes are passed through to Customer.\nMaterial cost changes pass through to Customer.\nManufacturer may adjust prices for documented cost increases.\nManufacturer may increase component prices after written notice.\n\nCustomer shall bear all tariffs imposed after the quote.\nCustomer will bear duties and customs charges.\nCustomer shall pay each import tax when assessed.\nCustomer shall reimburse Manufacturer for trade remedies.\nTariff changes are passed through to Customer.\nDuty increases pass through to Customer.\nCustomer shall pay all tariffs and duties.\n\nPayment terms are net 30 from the invoice date.\nCustomer shall pay undisputed invoices on net 45 terms.\nCustomer shall pay each invoice within thirty (30) days.\nCustomer shall pay within forty-five (45) days of the invoice date.\nPayment terms require payment in advance for new programs.\nCustomer shall pay upon shipment under the payment terms.\nInterest on late balances accrues under the payment terms.\nLate payment interest applies to overdue invoice date balances.\n\nOther terms are unchanged.",
+    "key_clauses_data": [],
+    "risk_assessment_data": [],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 0,
+    "weightedRiskScore": 0.0,
+    "pricingPayment": {
+      "unavailable": false,
+      "topics": [
+        {
+          "id": "component_cost_change",
+          "title": "Component and material cost changes",
+          "status": "Customer commitment stated",
+          "quoteLabels": [
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment"
+          ],
+          "hasProposedAsk": false
+        },
+        {
+          "id": "tariffs_duties",
+          "title": "Tariffs and duties",
+          "status": "Customer commitment stated",
+          "quoteLabels": [
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment"
+          ],
+          "hasProposedAsk": false
+        },
+        {
+          "id": "payment_timing",
+          "title": "Payment timing",
+          "status": "Customer commitment stated",
+          "quoteLabels": [
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment",
+            "Customer commitment"
+          ],
+          "hasProposedAsk": false
+        }
+      ]
+    }
+  }
+}

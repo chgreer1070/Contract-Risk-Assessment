@@ -1,0 +1,1226 @@
+[
+ {
+  "id": "V1-01",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. All freight is for Manufacturer's account.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-02",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Labor costs are included in the prices.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-03",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. In no event shall Customer be liable for freight costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-04",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. The parties shall split all labor costs evenly.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-05",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases, less any volume credit.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-06",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases that Customer verifies.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-07",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Such reimbursement is limited to $10,000 per year.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-08",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. This obligation applies only if Customer approves the increase.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-09",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Customer may reject any reimbursement request.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-10",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Manufacturer shall track and defray all freight costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-11",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Freight costs will be underwritten by Manufacturer.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-12",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Manufacturer shall shoulder labor.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-13",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Manufacturer is on the hook for any overrun in labor cost.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-14",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Manufacturer must hold Customer harmless from all cost increases.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-15",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Section 9 is superseded and material cost recovery ends on June 1, 2027.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-16",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. The foregoing does not apply to orders under $50,000.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-17",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Customer's obligation under this section is capped at $5,000.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-18",
+  "topic": "component_cost_change",
+  "text": "Customer shall not reimburse Manufacturer for material cost increases.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-19",
+  "topic": "component_cost_change",
+  "text": "Customer shall endeavor to reimburse Manufacturer for all actual material cost increases.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-20",
+  "topic": "component_cost_change",
+  "text": "Customer intends to reimburse Manufacturer for all actual material cost increases.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-21",
+  "topic": "component_cost_change",
+  "text": "Material cost increases may be passed through to Customer.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-22",
+  "topic": "component_cost_change",
+  "text": "Supplier shall reimburse Buyer for all actual material cost increases.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-23",
+  "topic": "component_cost_change",
+  "text": "Historically, all material cost increases were passed through to Customer.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-24",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear foreseeable material cost increases.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-25",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear material cost increases agreed in Schedule B.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-26",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases and Manufacturer all freight costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-27",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases with Manufacturer paying freight costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-28",
+  "topic": "component_cost_change",
+  "text": "Manufacturer may adjust component prices annually by mutual agreement.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-29",
+  "topic": "component_cost_change",
+  "text": "Prices shall be adjusted dollar-for-dollar downward for all actual changes in material costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-30",
+  "topic": "component_cost_change",
+  "text": "Buyer shall reimburse Seller for 100% of actual material cost increases.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-31",
+  "topic": "component_cost_change",
+  "text": "The Customer shall reimburse the Manufacturer in full for all actual material cost increases.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-32",
+  "topic": "component_cost_change",
+  "text": "All actual material cost increases shall be borne by Customer.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-33",
+  "topic": "component_cost_change",
+  "text": "CUSTOMER SHALL REIMBURSE MANUFACTURER FOR 100% OF ACTUAL MATERIAL COST INCREASES.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-34",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100 percent of actual raw material and component cost increases within thirty (30) days of invoice.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-35",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Manufacturer shall ship components within ten days. Manufacturer shall provide all labor. Manufacturer shall keep records of freight costs.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-36",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Manufacturer shall pay all warehouse costs. Customer shall pay all freight costs.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-37",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Manufacturer shall not be responsible for freight costs.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-38",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Manufacturer shall advance freight costs. Customer shall reimburse Manufacturer for those freight costs in full.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-39",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Manufacturer shall use freight forwarders approved by Customer. Freight terms are FCA Austin. Manufacturer shall comply with all labor laws.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-40",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Each party shall bear its own legal costs. The prevailing party may recover attorneys' fees and costs.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-41",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases. Manufacturer shall provide a certificate of insurance. Manufacturer shall repair defective products at its cost. This Agreement may be amended in writing.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-42",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs except Section 301 tariffs.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-43",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs. Manufacturer shall pay all import costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-44",
+  "topic": "tariffs_duties",
+  "text": "Customer and Manufacturer shall share tariffs equally.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-45",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear new tariffs above the first 5%.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-46",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs until June 2027.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-47",
+  "topic": "tariffs_duties",
+  "text": "Manufacturer shall reimburse Customer for all tariffs.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-48",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear tariffs approved by Customer.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-49",
+  "topic": "tariffs_duties",
+  "text": "All applicable tariffs and duties shall be paid by Customer.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-50",
+  "topic": "tariffs_duties",
+  "text": "Customer shall reimburse Manufacturer for all actual customs duties.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-51",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs. Manufacturer shall bear all storage costs.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-52",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30 after Customer is paid by the end user.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-53",
+  "topic": "payment_timing",
+  "text": "Customer shall pay invoices within thirty (30) days of receipt of funds from the OEM.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-54",
+  "topic": "payment_timing",
+  "text": "Customer shall pay invoices within thirty (30) days of receipt once the products are accepted.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-55",
+  "topic": "payment_timing",
+  "text": "Customer shall pay invoices within thirty (30) days of receipt as funds become available.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-56",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. Customer's payment obligation is conditioned on payment by its customer.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-57",
+  "topic": "payment_timing",
+  "text": "Manufacturer shall pay Customer within thirty (30) days of receipt.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-58",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30 following Customer's internal release.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-59",
+  "topic": "payment_timing",
+  "text": "Customer shall pay 50% of each invoice within thirty (30) days of receipt.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-60",
+  "topic": "payment_timing",
+  "text": "Customer shall have no right of set-off after its customer pays.",
+  "expect": "R"
+ },
+ {
+  "id": "V1-61",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 45 days from the date of Manufacturer's invoice.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-62",
+  "topic": "payment_timing",
+  "text": "Payment is due net 30 from receipt of invoice.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-63",
+  "topic": "payment_timing",
+  "text": "Invoices are due and payable within forty-five (45) days of the invoice date.",
+  "expect": "C"
+ },
+ {
+  "id": "V1-64",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. Customer shall sell products to its customers.",
+  "expect": "C"
+ },
+ {
+  "id": "V2-01",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases. Manufacturer shall ship all products at its own expense.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-02",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases. Manufacturer agrees to eat labor increases.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-03",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases. Freight shall be prepaid by Manufacturer.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-04",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases. All production expenses remain with Manufacturer.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-05",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases. Customer's liability shall not exceed $1,000.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-06",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases. Manufacturer waives recovery of labor costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-07",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases. Manufacturer shall invoice Customer and pay all freight costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-08",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases. Manufacturer shall pay all freight costs. Customer shall reimburse Manufacturer for 50% of those same freight costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-09",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases. Manufacturer shall pay all freight costs. Customer may reimburse Manufacturer for those same freight costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-10",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases. Manufacturer shall pay all freight and labor costs. Customer shall reimburse Manufacturer for 100% of those same actual freight costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-11",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases, unless waived.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-12",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases in Customer's reasonable judgment.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-13",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all actual component cost increases and may audit them.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-14",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all budgeted component cost increases.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-15",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for all component cost increases as set out in the pricing model.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-16",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases; the rest is Manufacturer's responsibility.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-17",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases; Manufacturer shall settle the remainder.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-18",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases (excluding copper).",
+  "expect": "R"
+ },
+ {
+  "id": "V2-19",
+  "topic": "component_cost_change",
+  "text": "Customer shall pay all actual material costs of its own manufacturing.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-20",
+  "topic": "component_cost_change",
+  "text": "Manufacturer may increase component prices; however, freight stays with Manufacturer.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-21",
+  "topic": "component_cost_change",
+  "text": "Manufacturer shall adjust component prices for all material cost increases if requested.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-22",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases / Manufacturer shall bear freight costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-23",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall assemble, test and package the products. Manufacturer shall purchase components from approved suppliers. Title and risk of loss pass on delivery.",
+  "expect": "C"
+ },
+ {
+  "id": "V2-24",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall provide a monthly report of freight costs and labor costs. Manufacturer shall use reasonable efforts to source components.",
+  "expect": "C"
+ },
+ {
+  "id": "V2-25",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall pay all tooling costs and all inventory costs. Neither party is liable for indirect damages.",
+  "expect": "C"
+ },
+ {
+  "id": "V2-26",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall minimize freight costs and labor costs.",
+  "expect": "C"
+ },
+ {
+  "id": "V2-27",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Invoices are due within thirty (30) days. Late amounts bear interest at 1% per month.",
+  "expect": "C"
+ },
+ {
+  "id": "V2-28",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Customer shall purchase excess components. Customer shall pay all storage costs for materials.",
+  "expect": "C"
+ },
+ {
+  "id": "V2-29",
+  "topic": "component_cost_change",
+  "text": "All actual component, material, labor and freight cost increases shall be passed through in full to Customer.",
+  "expect": "C"
+ },
+ {
+  "id": "V2-30",
+  "topic": "component_cost_change",
+  "text": "Customer must pay 100% of all actual component costs and all actual freight costs.",
+  "expect": "C"
+ },
+ {
+  "id": "V2-31",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs. Such reimbursement is limited to 2027.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-32",
+  "topic": "tariffs_duties",
+  "text": "Tariffs may be passed through to Customer.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-33",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs and Manufacturer shall refund any overage in duties.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-34",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs net of duty drawback.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-35",
+  "topic": "tariffs_duties",
+  "text": "100% of actual tariff increases shall be passed through to Customer.",
+  "expect": "C"
+ },
+ {
+  "id": "V2-37",
+  "topic": "payment_timing",
+  "text": "Customer shall pay invoices within thirty (30) days of receipt from its own client.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-38",
+  "topic": "payment_timing",
+  "text": "Payment is due within thirty (30) days of receipt pending internal review.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-39",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30 when cash permits.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-40",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30 upon back-to-back settlement.",
+  "expect": "R"
+ },
+ {
+  "id": "V2-41",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. Customer shall notify Manufacturer of any disputed invoice. Manufacturer shall be paid by wire transfer.",
+  "expect": "C"
+ },
+ {
+  "id": "V2-42",
+  "topic": "payment_timing",
+  "text": "Customer shall pay each invoice within forty-five (45) days of the invoice date.",
+  "expect": "C"
+ },
+ {
+  "id": "V3-01",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer assumes all freight costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-02",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer retains the labor cost increases.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-03",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer guarantees freight costs for the term.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-04",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Labor increases rest with Supplier.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-05",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Any cost increase below 3% is not recoverable.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-06",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Freight costs are deemed included in the unit price.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-07",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Neither party shall pass on labor costs.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-08",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Material cost increases are payable solely from Customer's program budget.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-09",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. No labor costs are payable by Customer.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-10",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Reimbursement is conditional and ends after one year.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-11",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall reimburse Customer for the same.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-12",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall refund to Customer all material cost increases.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-13",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. The parties will negotiate freight costs annually.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-14",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall take care of freight.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-15",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Expenses of any kind are Manufacturer's.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-16",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases payable from savings.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-17",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases on a best efforts basis.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-18",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases for Program A.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-19",
+  "topic": "component_cost_change",
+  "text": "All material cost increases shall be passed through to Customer's subcontractor.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-20",
+  "topic": "component_cost_change",
+  "text": "All material cost increases shall be passed through to Customer at a markup to be agreed.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-21",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases and decreases equally with Manufacturer.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-22",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall deliver products within ten days. Manufacturer is responsible for quality. Manufacturer shall maintain insurance.",
+  "expect": "C"
+ },
+ {
+  "id": "V3-23",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. 7. Freight and Delivery. Manufacturer shall ship products FCA. Manufacturer shall label each shipment.",
+  "expect": "C"
+ },
+ {
+  "id": "V3-24",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall obtain three quotes for components. Manufacturer shall store materials safely.",
+  "expect": "C"
+ },
+ {
+  "id": "V3-25",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Customer shall bear all labor cost increases. Customer shall bear all freight cost increases.",
+  "expect": "C"
+ },
+ {
+  "id": "V3-27",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs. Manufacturer assumes responsibility for duties.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-28",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs on Customer-supplied parts.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-29",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs. Duties are included in the unit price.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-30",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30 from the date Customer collects from the end customer.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-31",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30 from Customer's receipt of customer funds.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-32",
+  "topic": "payment_timing",
+  "text": "Customer shall pay each invoice within thirty (30) days of receipt or when funded.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-33",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. Customer is not required to pay invoices until end customer payment arrives.",
+  "expect": "R"
+ },
+ {
+  "id": "V3-34",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. Manufacturer may suspend shipment if any invoice is overdue.",
+  "expect": "C"
+ },
+ {
+  "id": "V4-01",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer's fee is inclusive of labor.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-02",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Unit prices include freight.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-03",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Overtime wages are for Manufacturer.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-04",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall pay all carrier invoices.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-05",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall pay its component suppliers without recourse to Customer.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-06",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Copper is priced at Manufacturer's risk.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-07",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer accepts the risk of material price volatility.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-08",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Unit prices are firm for the term.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-09",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Any claim for an increase must be made within five days or is waived.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-10",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Customer may suspend reimbursement.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-11",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Increases require Customer's sign-off.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-12",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall fund the bill of materials.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-13",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Customer's total spend is limited to $1 million.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-14",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Section 5 does not apply to Program B.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-15",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases, as Customer sees fit.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-16",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases, but Manufacturer shall underwrite wages.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-17",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs. Manufacturer is the importer of record and pays all import levies.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-18",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs. Unit prices are inclusive of all taxes.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-19",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. Customer pays only when it has been paid.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-20",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. All payments are subject to budget approval.",
+  "expect": "R"
+ },
+ {
+  "id": "V4-21",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall insure the products. Customer shall provide forecasts monthly. Either party may terminate for convenience.",
+  "expect": "C"
+ },
+ {
+  "id": "V4-22",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Each party shall bear its own expenses.",
+  "expect": "C"
+ },
+ {
+  "id": "V4-23",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Customer shall reimburse travel expenses.",
+  "expect": "C"
+ },
+ {
+  "id": "V4-24",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. Customer shall remit payments electronically.",
+  "expect": "C"
+ },
+ {
+  "id": "V5-01",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Factory overhead is priced into the product.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-02",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall pay each trucking company.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-03",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Payroll charges stay with Manufacturer.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-04",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Pricing is guaranteed through 2028.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-05",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Clause 4 is void.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-06",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall finance the build.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-07",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. The price is all-inclusive.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-08",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases, and Manufacturer shall fund the program.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-09",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Inflation risk sits with Supplier.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-10",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Customer shall pay no more than the quoted price.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-11",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall reimburse Customer for any price above the quote.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-12",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs. Prices are all-inclusive.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-13",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs. Manufacturer shall pay border charges.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-14",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. Customer shall pay only from collected revenue.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-15",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. No payment is due until acceptance.",
+  "expect": "R"
+ },
+ {
+  "id": "V5-16",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Prices are set out in Schedule A. Prices are stated in US dollars. Customer shall pay the prices in Schedule A.",
+  "expect": "C"
+ },
+ {
+  "id": "V5-17",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall repair or replace defective products free of charge. Manufacturer shall credit Customer for returned products.",
+  "expect": "C"
+ },
+ {
+  "id": "V5-18",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall pay insurance premiums. Neither party shall pay consequential damages. The losing party shall pay legal fees.",
+  "expect": "C"
+ },
+ {
+  "id": "V5-19",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Payment terms are net 30. Late payments accrue interest at 1% per month. Manufacturer may suspend shipments if payment is late.",
+  "expect": "C"
+ },
+ {
+  "id": "V5-20",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Customer shall pay NRE charges. Customer shall pay cancellation charges. Customer shall bear all tariffs.",
+  "expect": "C"
+ },
+ {
+  "id": "V5-21",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall provide a forecast of capacity. Products shall bear the UL mark. Manufacturer shall charge storage fees.",
+  "expect": "C"
+ },
+ {
+  "id": "V5-22",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs. Customer shall bear all material cost increases. Manufacturer shall pay all freight costs. Prices are set out in Schedule A.",
+  "expect": "C"
+ },
+ {
+  "id": "V5-23",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. Manufacturer shall submit invoices electronically. Customer shall pay by wire transfer.",
+  "expect": "C"
+ },
+ {
+  "id": "V6-01",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall not charge Customer for overtime.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-02",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Quoted rates already reflect all shop labor.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-03",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall look solely to its insurer and not Customer for freight.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-04",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Price changes take effect only after a joint review.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-05",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall achieve annual price reductions of 5%.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-06",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Customer shall owe nothing for expedited shipping.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-07",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Transport is on Manufacturer.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-08",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer gives up any right to recover wages.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-10",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer's margin shall absorb volatility.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-11",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear all tariffs. Manufacturer shall reimburse import levies.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-13",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. Customer shall hold invoices until it is funded.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-14",
+  "topic": "payment_timing",
+  "text": "Payment terms are net 30. Customer shall pay when it is able.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-15",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. The term is three years. Manufacturer shall allocate capacity. Notices shall be in writing. Texas law governs.",
+  "expect": "C"
+ },
+ {
+  "id": "V6-16",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall invoice Customer upon shipment. All payments shall be made in US dollars. Undisputed invoices are payable within thirty (30) days.",
+  "expect": "C"
+ },
+ {
+  "id": "V6-17",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall maintain insurance at its own expense. Customer shall own all tooling. Manufacturer shall maintain tooling.",
+  "expect": "C"
+ },
+ {
+  "id": "V6-18",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Warranty repairs are at Manufacturer's expense. Each party shall pay its own taxes.",
+  "expect": "C"
+ },
+ {
+  "id": "V6-19",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall pay wages and legal fees.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-20",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall pay insurance and payroll charges.",
+  "expect": "R"
+ },
+ {
+  "id": "V6-21",
+  "topic": "component_cost_change",
+  "text": "Customer shall bear all material cost increases. Manufacturer shall pay storage costs and wages.",
+  "expect": "R"
+ }
+]

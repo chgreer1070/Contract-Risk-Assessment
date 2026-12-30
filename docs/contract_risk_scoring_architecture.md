@@ -274,26 +274,57 @@ Doable now, CPU-only, no model at runtime:
   `manufacturing_msa` scores/bands and audit counts unchanged), AC8 (five CI
   checks green).
 - **CRA-03 Manufacturer demand-commitment panel (implemented):** manufacturing
-  contracts only. `playbooks/manufacturing.json` version `2026-12-28-cra03`
-  adds top-level `demandCommitments` (forecast commitments, long-lead
-  components, rescheduling and order cancellation) while leaving the 15
-  `entries` and the entire `inventoryRecovery` object byte-identical (21 rules
-  total). `build_contract_data` reuses CRA-02 source selection / sentence
-  splitting, classifies exposure vs commitment with curly-apostrophe
-  normalization for matching only, and attaches `demandCommitments` to the
-  data island. `generate_dashboard_html` injects a static, HTML-escaped panel
-  titled "Forecast and order commitments — manufacturer view" after the
-  inventory panel and above the stats bar. Each manufacturer panel checks its
-  own playbook object independently. Does not change scores, bands, CRA-02,
-  CSP, the hashed inline script, or CRA-01 audit record counts. Acceptance
-  criteria: CRA-03-AC1 (playbook rules + version), AC2–AC4 (exposure /
-  protected / missing / mixed golden cases covering every exposure and
-  commitment variant), AC5 (five non-manufacturing / fallback / independence
-  cases), AC6 (regression on the prior 19 golden cases + `manufacturing_msa`
-  score 8.0 / Walk 9, Walk 9, Negotiate 5 + audit count), AC7 (panel, CSP /
-  inline-script SHA-256 identity, XSS escape, truncation, non-embedding),
-  AC8 (five CI checks green, axe-core on default template and
-  `cra03_demand_exposure`).
+  contracts only. `playbooks/manufacturing.json` adds top-level
+  `demandCommitments` (forecast commitments, long-lead components,
+  rescheduling and order cancellation) while leaving the 15 `entries` and the
+  entire `inventoryRecovery` object intact. `build_contract_data` reuses CRA-02
+  source selection / sentence splitting, classifies exposure vs commitment with
+  curly-apostrophe normalization for matching only, and attaches
+  `demandCommitments` to the data island. `generate_dashboard_html` injects a
+  static, HTML-escaped panel titled "Forecast and order commitments —
+  manufacturer view" after the inventory panel and above the stats bar. Each
+  manufacturer panel checks its own playbook object independently. Does not
+  change scores, bands, CRA-02, CSP, the hashed inline script, or CRA-01 audit
+  record counts. Acceptance criteria: CRA-03-AC1 (playbook rules + version),
+  AC2–AC4 (exposure / protected / missing / mixed golden cases), AC5
+  (non-manufacturing / fallback / independence), AC6 (regression +
+  `manufacturing_msa`), AC7 (panel / CSP / XSS), AC8 (CI green, axe-core on
+  default template and `cra03_demand_exposure`).
+- **CRA-04 Manufacturer pricing, tariff and payment panel (implemented):**
+  manufacturing contracts only. `playbooks/manufacturing.json` version
+  `2026-12-28-cra04` adds top-level `pricingPayment` (component and material
+  cost changes, tariffs and duties, payment timing) while leaving the 15
+  `entries`, `inventoryRecovery`, and `demandCommitments` byte/order-identical
+  to the CRA-03 baseline (24 rules total). `build_contract_data` reuses CRA-03
+  source selection / sentence splitting / curly-apostrophe normalization,
+  classifies exposure vs protection with CRA-04 phrase lists (tariff and
+  component-cost customer-pay language is scoped to clauses that actually
+  allocate tariffs or cost changes; waived late-payment interest is not
+  protection; standalone withhold/set-off sentences are payment exposure),
+  and attaches `pricingPayment` to the data island. `generate_dashboard_html` injects a
+  static, HTML-escaped panel titled "Pricing, tariffs and payment —
+  manufacturer view" (`#pricingPaymentPanel`) after the demand panel and above
+  the stats bar. Each manufacturer panel checks its own playbook object
+  independently. Does not change scores, bands, CRA-02, CRA-03, CSP, the hashed
+  inline script, the template `<style>` block, or CRA-01 audit record counts.
+  The panel reuses the CRA-03 `demand-commitments-*` CSS classes for full-width
+  layout without adding CRA-04 style rules. Acceptance criteria: CRA-04-AC1
+  (`cra04_pricing_exposure` plus playbook rules + version `2026-12-28-cra04`),
+  AC2 (`cra04_pricing_protected`), AC3 (`cra04_pricing_missing`), AC4
+  (`cra04_pricing_mixed`, including `"Customer shall pay each undisputed
+  invoice within thirty (30) days after the invoice date, and Manufacturer
+  shall bear tariffs."`), AC5 (non-manufacturing / fallback / independence,
+  including `"Based on extracted clauses only."` / `"No contract text
+  available."`), AC6 (regression on prior golden cases + `manufacturing_msa`
+  score 8.0 / Walk 9, Walk 9, Negotiate 5 + audit count unchanged), AC7 (panel
+  position, CSP meta SHA-256
+  `aea39af076c69d2494a6e9eecc51aae0f0c84be19108e1f6e631b102c2d69a90` / inline
+  script SHA-256
+  `1b5d706099331a329e82b9bdae08ab02e88a2701e3ec825523e3c2971b524a58`, style
+  block byte-identical to `d0ba6b3`, XSS escape of
+  `<script>alert(1)</script>`, truncation, non-embedding), AC8 (five CI
+  checks green, axe-core on default template, `cra03_demand_exposure`, and
+  `cra04_pricing_exposure`).
 
 Requires model/LLM infrastructure (not runnable on this CPU VM; specify + build behind a flag):
 - P-D **Typed LLM extraction + playbook-RAG scoring** with structured outputs and deterministic citation validation.

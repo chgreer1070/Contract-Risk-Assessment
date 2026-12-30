@@ -108,7 +108,7 @@ def test_ac1_manufacturing_playbook_demand_commitment_rules():
     with open(MFG_PLAYBOOK, encoding='utf-8') as handle:
         on_disk = json.load(handle)
     pb = load_playbook('manufacturing')
-    assert pb['version'] == on_disk['version'] == '2026-12-28-cra03'
+    assert pb['version'] == on_disk['version'] == '2026-12-28-cra04'
     assert pb['version'] != '2026-12-28'
     assert len(pb['entries']) == 15
     assert [e['id'] for e in pb['entries']] == [e['id'] for e in on_disk['entries']]
@@ -116,11 +116,14 @@ def test_ac1_manufacturing_playbook_demand_commitment_rules():
         assert live == saved
     assert pb['inventoryRecovery'] == on_disk['inventoryRecovery']
     # 15 scored entries + 3 inventory topics + 3 demand topics = 21 rules
+    # (pricingPayment is separate; CRA-03 topics stay intact)
     assert (
         len(pb['entries'])
         + len(pb['inventoryRecovery']['topics'])
         + len(pb['demandCommitments']['topics'])
     ) == 21
+    assert 'pricingPayment' in pb
+    assert len(pb['pricingPayment']['topics']) == 3
 
     topics = pb['demandCommitments']['topics']
     assert [t['title'] for t in topics] == [

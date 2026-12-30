@@ -1,0 +1,41 @@
+{
+  "name": "cra04_pricing_mixed",
+  "id": "cra04_pricing_mixed",
+  "state": {
+    "contract_type": "manufacturing",
+    "contract_text": "This Manufacturing Services Agreement is synthetic test text only.\n\nManufacturer may adjust component prices after notice.\nComponent prices are fixed for the full program term.\n\nTariff treatment after award is described without a clear allocation.\n\nCustomer shall pay undisputed invoices within forty-five (45) days unless Manufacturer agrees otherwise.\nCustomer shall pay each undisputed invoice within thirty (30) days after the invoice date, and Manufacturer shall bear tariffs.",
+    "key_clauses_data": [],
+    "risk_assessment_data": [],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 0,
+    "weightedRiskScore": 0.0,
+    "pricingPayment": {
+      "unavailable": false,
+      "topics": [
+        {
+          "id": "component_cost_change",
+          "title": "Component and material cost changes",
+          "status": "Conflicting terms — review before signing",
+          "quoteLabels": ["Customer commitment", "Manufacturer exposure"],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "tariffs_duties",
+          "title": "Tariffs and duties",
+          "status": "Exposure — negotiate before signing",
+          "quoteLabels": ["Needs review", "Manufacturer exposure"],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "payment_timing",
+          "title": "Payment timing",
+          "status": "Needs review",
+          "quoteLabels": ["Needs review", "Customer commitment"],
+          "hasProposedAsk": true
+        }
+      ]
+    }
+  }
+}

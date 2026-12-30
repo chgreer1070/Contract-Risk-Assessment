@@ -1,0 +1,41 @@
+{
+  "name": "cra04_pricing_missing",
+  "id": "cra04_pricing_missing",
+  "state": {
+    "contract_type": "manufacturing",
+    "contract_text": "This Manufacturing Services Agreement covers assembly and test services.\n\nThe parties agree on delivery schedules and quality metrics only.\n\nNo commercial price or settlement-timing terms are stated in this summary.",
+    "key_clauses_data": [],
+    "risk_assessment_data": [],
+    "recommended_actions": ""
+  },
+  "expect": {
+    "clauseCount": 0,
+    "weightedRiskScore": 0.0,
+    "pricingPayment": {
+      "unavailable": false,
+      "topics": [
+        {
+          "id": "component_cost_change",
+          "title": "Component and material cost changes",
+          "status": "Not found — check before signing",
+          "quoteLabels": [],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "tariffs_duties",
+          "title": "Tariffs and duties",
+          "status": "Not found — check before signing",
+          "quoteLabels": [],
+          "hasProposedAsk": true
+        },
+        {
+          "id": "payment_timing",
+          "title": "Payment timing",
+          "status": "Not found — check before signing",
+          "quoteLabels": [],
+          "hasProposedAsk": true
+        }
+      ]
+    }
+  }
+}
