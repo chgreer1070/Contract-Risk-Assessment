@@ -918,3 +918,81 @@ def test_second_unexplained_cap_is_shared_by_topics(topic_id, sentence):
     metric = "maximum storage capacity is 500 pallets"
     _assert_single(topic_id, f"{sentence}; {metric} and annual maximum is ten thousand.", _R)
     _assert_single(topic_id, f"{sentence}; {metric}.", _C)
+
+
+# --- Labor and freight Manufacturer pays ---------------------------------------
+
+# "Pay", "fund" and "reimburse" leave a labor or freight cost with Manufacturer
+# as "absorb" does. Only a full reimbursement of the same cost clears it.
+
+@pytest.mark.parametrize("sentence", [
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all labor costs.",
+    "Customer shall bear material cost increases; Manufacturer shall pay all freight costs.",
+    "Customer shall bear material cost increases; Manufacturer shall pay all labor costs.",
+    "Manufacturer may adjust component prices on written notice; Manufacturer shall pay all freight costs.",
+    "Manufacturer may adjust component prices on written notice; Manufacturer shall pay all labor costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall fund all freight costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall fund all labor costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall reimburse all freight costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall reimburse Customer for all labor costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall bear all freight costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall cover all labor costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay for all freight.",
+    "Material cost increases shall be passed through to Customer; Manufacturer pays all labor.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall promptly pay freight charges.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all production labor costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs for delivery.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay the cost of freight.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay 100% of labor costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay storage and freight costs.",
+    "Material cost increases shall be passed through to Customer; all freight costs shall be paid by Manufacturer.",
+    "Material cost increases shall be passed through to Customer; labor costs are funded by the Supplier.",
+    "Material cost increases shall be passed through to Customer and freight costs shall be paid by Manufacturer.",
+    "Material cost increases shall be passed through to Customer, and Manufacturer shall pay all freight costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs; Customer shall reimburse Manufacturer for storage costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight and labor costs; Customer shall reimburse Manufacturer for all freight costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs; Customer shall reimburse Manufacturer for inbound freight costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs; Customer shall reimburse Manufacturer for half of such costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs; Customer shall reimburse Manufacturer for freight cost increases.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all outbound freight costs; Customer shall pay all inbound freight costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs; Customer may reimburse Manufacturer for such costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all labor costs and ship products at Customer's expense.",
+])
+def test_labor_or_freight_paid_by_manufacturer_is_review(sentence):
+    _assert_single(_COST, sentence, _R)
+
+
+@pytest.mark.parametrize("sentence", [
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay storage costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all costs of storage.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay storage costs for freight.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay tooling costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay inventory costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall fund tooling costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall reimburse storage costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall reimburse Customer for tooling costs.",
+    "Material cost increases shall be passed through to Customer; storage costs shall be paid by Manufacturer.",
+    "Material cost increases and freight costs shall be passed through to Customer and storage costs shall be paid by Manufacturer.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay freight carriers on time.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay freight invoices when due.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay labor union dues.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay freight cost savings to Customer.",
+    "Material cost increases shall be passed through to Customer; Customer shall pay all freight costs.",
+    "Material cost increases shall be passed through to Customer; all freight costs shall be paid by Customer.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs and Customer shall reimburse Manufacturer for all freight costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs, and Customer shall reimburse Manufacturer in full.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all labor costs; Customer shall reimburse Manufacturer for such costs within thirty (30) days.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight and labor costs; Customer shall reimburse all documented freight and labor costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs; such costs shall be reimbursed by Customer.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all labor costs reimbursed by Customer.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs at Customer's expense.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs and invoice Customer for such costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs; all freight costs shall be passed through to Customer.",
+    "Material cost increases shall be passed through to Customer; freight costs shall be paid by Manufacturer and reimbursed by Customer.",
+    "Material cost increases shall be passed through to Customer; Customer shall reimburse Manufacturer for all amounts Manufacturer pays for freight.",
+    "Customer shall reimburse Manufacturer for all material cost increases and all freight costs that are paid by Manufacturer.",
+    "Customer shall bear all material cost increases and freight costs paid by Manufacturer.",
+])
+def test_independent_or_reimbursed_cost_stays_commitment(sentence):
+    _assert_single(_COST, sentence, _C)

@@ -2175,6 +2175,64 @@ _PP_KEPT_BY_SUPPLIER_RE = re.compile(
     r'\bfor\s+(?:manufacturer|supplier|seller|contractor)\'s\s+(?:own\s+)?account\b',
     re.I,
 )
+# Labor or freight Manufacturer pays: "pay all freight costs", "fund labor", or
+# "freight costs shall be paid by Manufacturer". Other paid costs are not read here.
+_PP_SUPPLIER_PAYS_RE = re.compile(
+    _PP_SUPPLIER + r'\s+(?:(?:shall|will|must|may|agrees?\s+to|elects?\s+to)\s+)*(?:\w+ly\s+)?'
+    r'(?:pays?|funds?|reimburses?)\s+(?:(?:the\s+)?(?:customer|buyer|purchaser)\s+)?(?:for\s+)?'
+    r'(?P<object>[^;]+)',
+    re.I,
+)
+_PP_PAID_BY_SUPPLIER_RE = re.compile(
+    r'\s+(?:(?:shall|will|must|may)\s+be|is|are)\s+(?:\w+ly\s+)?(?:paid|funded|reimbursed)\s+'
+    r'by\s+(?:the\s+)?(?:manufacturer|supplier|seller|contractor)\b',
+    re.I,
+)
+# "freight", "labor and freight costs", but not "freight carriers".
+_PP_LABOR_FREIGHT_RE = re.compile(
+    r'\b(?P<kind>labou?r|freight)(?:\s+(?:costs?|charges?|surcharges?|fees?|expenses?)\b|'
+    r'(?=\s*(?:$|[.,)]|(?:and|or|for|on|of|in|to|from|at|by|during|under|incurred|reimbursed)\b)))',
+    re.I,
+)
+# "the cost of" before the labor or freight it describes.
+_PP_COST_OF_RE = re.compile(
+    r'^\s*(?:(?:all|any|the)\s+)*(?:costs?|charges?|expenses?)\s+(?:of|for)\s+', re.I,
+)
+# Customer makes Manufacturer whole for what it paid. "Customer shall pay freight"
+# is a separate allocation, so only reimbursement wording counts.
+_PP_REIMBURSED_TAIL_RE = re.compile(
+    r'^\s*(?:(?:that|which|is|are|shall|will|to|be|fully|incurred|and)\s+)*'
+    r'(?:reimbursed\s+by\s+(?:the\s+)?customer|at\s+(?:the\s+)?customer\'s\s+(?:sole\s+)?'
+    r'(?:cost|expense)|for\s+(?:the\s+)?customer\'s\s+account)\b',
+    re.I,
+)
+_PP_BILLED_TAIL_RE = re.compile(
+    r'(?:^|\band\s+)(?:manufacturer\s+)?(?:(?:shall|will|may)\s+)?(?:'
+    r'(?:invoice|charge|bill)\s+(?:the\s+)?customer\s+for\s+(?P<billed>[^;]+)|'
+    r'recover\s+(?P<recovered>[^;]+?)\s+from\s+(?:the\s+)?customer\b)',
+    re.I,
+)
+_PP_CUSTOMER_REIMBURSES_RE = re.compile(
+    _PP_CUSTOMER + r'\s+(?:shall|will|must)\s+(?:\w+ly\s+)?reimburse\s+'
+    r'(?P<object>[^;]+)|'
+    r'^(?P<subject>[^;]+?)\s+(?:shall|will|must)\s+be\s+(?:\w+ly\s+)?'
+    r'(?:reimbursed\s+by|passed\s+through\s+to)\s+(?:the\s+)?customer\b',
+    re.I,
+)
+# The object is everything just paid: "such costs", "them", or no object at all.
+_PP_SAME_COST_RE = re.compile(
+    r'^\s*(?:(?:the\s+)?manufacturer\b\s*)?(?:for\s+)?(?:all\s+)?(?:(?:of\s+)?'
+    r'(?:(?:such|those|these|the\s+same)(?:\s+(?:costs?|charges?|expenses?|amounts?|payments?))?|'
+    r'them|it)\b)?\s*(?:in\s+full\b)?\s*(?:(?:within|promptly|upon|on|under|monthly)\b.*|\.?)$',
+    re.I | re.S,
+)
+# Words that do not narrow a cost; any other word leaves the recovery unproved.
+_PP_NEUTRAL_COST_WORDS = frozenset(
+    'all any the a an of for and or to by in such its full amount manufacturer supplier seller '
+    'contractor cost costs charge charges surcharge surcharges fee fees expense expenses actual '
+    'actually documented reasonable applicable related that which is are paid incurred invoiced '
+    'within days day receipt invoice upon monthly labor labour freight'.split()
+)
 # "The parties shall share increases", "increases shall be split equally".
 _PP_COST_SHARED_RE = re.compile(
     r'\b(?:shall|will|must|may)\s+(?:\w+ly\s+)?(?:share|split|divide|apportion)\s+'
@@ -2604,6 +2662,92 @@ def _pp_supplier_keeps_cost(clause):
     )
 
 
+def _pp_labor_freight(text):
+    """Labor and freight costs ``text`` itself names, with each match."""
+    text = _PP_COST_OF_RE.sub('', _PP_WHOLE_OF_RE.sub('', text))
+    head = _pp_object_head(text)
+    if _PP_SAVINGS_RE.search(head) and not _PP_INCREASE_RE.search(head):
+        return '', []
+    return text, [m for m in _PP_LABOR_FREIGHT_RE.finditer(text) if m.start() < len(head)]
+
+
+def _pp_narrowing_words(text):
+    """Words in ``text`` that may narrow the cost it names."""
+    return {
+        word for word in re.findall(r"[a-z][\w'-]*", text.lower())
+        if word not in _PP_NEUTRAL_COST_WORDS
+    }
+
+
+def _pp_reimburses(recovered, paid):
+    """True when ``recovered`` is all of the labor and freight in ``paid``."""
+    if any(
+        pattern.search(recovered)
+        for pattern in (_PP_SHARE_RE, _PP_PARTIAL_RECOVERY_RE, _PP_ALTERNATIVE_RE)
+    ):
+        return False
+    if _PP_SAME_COST_RE.search(recovered):
+        return True
+    # In a list, only an item that names its own cost, and no increase, counts.
+    items = [
+        item for item in _PP_ITEM_SPLIT_RE.split(recovered)
+        if not _PP_INCREASE_RE.search(recovered)
+        or (_PP_COST_NOUN_RE.search(item) and not _PP_INCREASE_RE.search(item))
+    ]
+    if re.search(r'\bincreases?\s+(?:in|of|to)\b', recovered, re.I):
+        return False
+    narrowed = _pp_narrowing_words(paid)
+    kinds = set()
+    for item in items:
+        words = _pp_narrowing_words(item)
+        if not words or (narrowed and narrowed <= words):
+            kinds.update(m.group('kind')[0].lower() for m in _PP_LABOR_FREIGHT_RE.finditer(item))
+    return {m.group('kind')[0].lower() for m in _PP_LABOR_FREIGHT_RE.finditer(paid)} <= kinds
+
+
+def _pp_supplier_pays_labor_freight(clauses):
+    """True when Manufacturer pays labor or freight that Customer does not repay."""
+    for index, clause in enumerate(clauses):
+        # "Customer shall reimburse all amounts Manufacturer pays for freight" is repaid.
+        payments = [
+            match.group('object') for match in _PP_SUPPLIER_PAYS_RE.finditer(clause)
+            if not re.search(
+                _PP_CUSTOMER + r'\s+(?:shall|will|must)\s+(?:\w+ly\s+)?reimburse\b'
+                r'(?:(?!\band\b)[^,;])*$',
+                clause[:match.start()], re.I,
+            )
+        ]
+        passive = _PP_PAID_BY_SUPPLIER_RE.search(clause)
+        if passive:
+            subject = clause[:passive.start()]
+            predicates = list(_PP_PREDICATE_RE.finditer(subject))
+            if predicates:
+                # An earlier promise shares the clause; only the last item is paid.
+                subject = re.split(r'\band\b', subject[predicates[-1].end():], flags=re.I)[-1]
+            if not re.search(r'\b(?:that|which)\s*$', subject, re.I):
+                payments.append(subject + clause[passive.end():])
+        for payment in payments:
+            text, costs = _pp_labor_freight(payment)
+            if not costs:
+                continue
+            paid, tail = text[:costs[-1].end()], text[costs[-1].end():]
+            billed = _PP_BILLED_TAIL_RE.search(tail)
+            recovered = [billed.group('billed') or billed.group('recovered')] if billed else []
+            for position, other in enumerate(clauses):
+                match = _PP_CUSTOMER_REIMBURSES_RE.search(other)
+                if match:
+                    recovered.append(match.group('object') or match.group('subject'))
+                elif position == index + 1:
+                    billed = _PP_BILLED_TAIL_RE.match(other)
+                    if billed:
+                        recovered.append(billed.group('billed') or billed.group('recovered'))
+            if not _PP_REIMBURSED_TAIL_RE.search(tail) and not any(
+                _pp_reimburses(item, paid) for item in recovered
+            ):
+                return True
+    return False
+
+
 def _pp_customer_decides_amount(clause):
     """True when ``clause`` lets Customer set or refuse what it pays."""
     for match in _PP_CUSTOMER_DECIDES_RE.finditer(clause):
@@ -2637,7 +2781,7 @@ def _pp_recovery_partial(clauses, index):
     # "Manufacturer or Customer shall bear" splits before "Customer shall".
     if index and re.search(_PP_SUPPLIER + r'$', clauses[index - 1], re.I):
         return True
-    if any(
+    if _pp_supplier_pays_labor_freight(clauses) or any(
         _pp_supplier_keeps_cost(clause)
         or _pp_customer_decides_amount(clause)
         for clause in clauses
