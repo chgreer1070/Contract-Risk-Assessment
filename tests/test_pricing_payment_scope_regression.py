@@ -776,3 +776,145 @@ def test_full_recovery_beside_unrelated_terms_is_commitment(sentence):
 ])
 def test_quantity_cap_rule_is_shared_by_topics(topic_id, sentence, label):
     _assert_single(topic_id, sentence, label)
+
+# --- Step-3c review near variants ----------------------------------------------
+
+# A production, delivery or shipping word does not make a labor or freight cost
+# independent: the clause still leaves Manufacturer a cost the playbook ask covers.
+
+@pytest.mark.parametrize("sentence,label", [
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall absorb all production labor costs.", _R),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall absorb all freight costs for delivery.", _R),
+    ("Customer shall bear material cost increases; Manufacturer shall absorb all production labor costs.", _R),
+    ("Manufacturer may adjust component prices on written notice; Manufacturer shall absorb all freight costs for delivery.", _R),
+    ("Material cost increases shall be passed through to Customer; production labor costs shall be absorbed by Manufacturer.", _R),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall absorb the cost of freight for each shipment.", _R),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall absorb all assembly labor.", _R),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall absorb all shipping costs.", _R),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall absorb all production costs.", _R),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall absorb the remainder on delivery.", _R),
+    ("Material cost increases shall be passed through to Customer; the parties shall share production labor costs equally.", _R),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall absorb storage and freight costs.", _R),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall absorb all storage costs for inventory.", _C),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall absorb all costs of storage.", _C),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall absorb storage costs for raw materials.", _C),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall absorb tooling costs.", _C),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall pay 20% of storage fees.", _C),
+    ("Material cost increases shall be passed through to Customer; storage costs shall be absorbed by Manufacturer.", _C),
+    ("Material cost increases shall be passed through to Customer; the parties shall share warehouse costs equally.", _C),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall contribute 10% of production capacity.", _C),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall assume responsibility for delivery.", _C),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall retain production records.", _C),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall provide delivery notices.", _C),
+])
+def test_covered_cost_kept_beside_an_operation_word(sentence, label):
+    _assert_single(_COST, sentence, label)
+
+
+# Customer control of the surcharge or price is control of the recovery.
+
+@pytest.mark.parametrize("sentence,label", [
+    ("Material cost increases shall be passed through to Customer; Customer will determine the applicable surcharge.", _R),
+    ("Material cost increases shall be passed through to Customer; Customer will determine the revised component prices.", _R),
+    ("Customer shall bear material cost increases; Customer will determine the applicable surcharge.", _R),
+    ("Manufacturer may adjust component prices on written notice; Customer will determine the revised component prices.", _R),
+    ("Material cost increases shall be passed through to Customer; the applicable surcharge shall be determined by Customer.", _R),
+    ("Material cost increases shall be passed through to Customer; Customer shall approve revised pricing.", _R),
+    ("Material cost increases shall be passed through to Customer; Customer will determine the allowable cost.", _R),
+    ("Material cost increases shall be passed through to Customer; Customer will determine the component prices for each production lot.", _R),
+    ("Material cost increases shall be passed through to Customer; Customer will determine the storage location.", _C),
+    ("Material cost increases shall be passed through to Customer; Customer shall approve tooling costs.", _C),
+    ("Material cost increases shall be passed through to Customer; Customer will determine its resale prices.", _C),
+    ("Material cost increases shall be passed through to Customer; Customer will set retail pricing.", _C),
+    ("Material cost increases shall be passed through to Customer; Customer will determine the amount of each shipment.", _C),
+    ("Material cost increases shall be passed through to Customer; Customer shall pay invoices by wire transfer.", _C),
+])
+def test_customer_sets_the_adjusted_price(sentence, label):
+    _assert_single(_COST, sentence, label)
+
+
+# "Savings from cost increases" is savings; the increase only describes it.
+
+@pytest.mark.parametrize("sentence,label", [
+    ("Manufacturer may adjust component prices to reflect savings from material cost increases.", _R),
+    ("Manufacturer may adjust component prices to reflect savings realized by Manufacturer from material cost increases.", _R),
+    ("Manufacturer may adjust component prices to reflect rebates on material cost increases.", _R),
+    ("Manufacturer may adjust component prices to reflect reductions in material cost increases.", _R),
+    ("Manufacturer may adjust component prices to reflect avoided material cost increases.", _R),
+    ("Manufacturer may adjust component prices to reflect material cost savings and material cost increases.", _C),
+    ("Manufacturer may adjust component prices to reflect savings and material cost increases.", _C),
+    ("Manufacturer may adjust component prices to reflect savings as well as material cost increases.", _C),
+    ("Manufacturer may adjust component prices to reflect increases and reductions in material costs.", _C),
+    ("Manufacturer may adjust component prices to reflect reductions in material costs and increases in freight costs.", _C),
+    ("Manufacturer may adjust component prices to reflect reductions in and increases to material costs.", _C),
+    ("Manufacturer may adjust component prices to pass on savings from redesign and to recover all material cost increases.", _C),
+])
+def test_price_adjustment_for_savings_only(sentence, label):
+    _assert_single(_COST, sentence, label)
+
+
+# A ratio is a share, whichever party carries each side of it.
+
+@pytest.mark.parametrize("sentence,label", [
+    ("Material cost increases shall be passed through to Customer on a 60:40 basis.", _R),
+    ("Material cost increases shall be passed through to Customer on a 70 : 30 basis.", _R),
+    ("Material cost increases shall be passed through to Customer at 50:50.", _R),
+    ("Material cost increases shall be passed through to Customer on a 60-40 basis.", _R),
+    ("Material cost increases shall be passed through to Customer on a sixty-forty basis.", _R),
+    ("Material cost increases shall be passed through to Customer on a 3:1 basis.", _R),
+    ("Customer shall bear material cost increases on a 60:40 basis.", _R),
+    ("Manufacturer may adjust component prices for material cost increases on a 60:40 basis.", _R),
+    ("Material cost increases shall be passed through to Customer; increases are allocated 60:40.", _R),
+    ("Material cost increases shall be passed through to Customer on a 100% basis.", _C),
+    ("Material cost increases shall be passed through to Customer on a 1:1 basis.", _C),
+    ("Material cost increases shall be passed through to Customer on a one-to-one basis.", _C),
+    ("Customer shall bear material cost increases notified by 10:30 on any business day.", _C),
+    ("Customer shall bear material cost increases notified by 16:00 on any business day.", _C),
+    ("Customer shall bear material cost increases for 60:40 solder.", _C),
+    ("Material cost increases shall be passed through to Customer on a 60-90 day cycle.", _C),
+    ("Material cost increases shall be passed through to Customer; Manufacturer shall maintain a 60:40 storage split.", _C),
+])
+def test_ratio_is_a_share(sentence, label):
+    _assert_single(_COST, sentence, label)
+
+
+# The increase may be waived instead of recovered.
+
+@pytest.mark.parametrize("sentence,label", [
+    ("Material cost increases shall be passed through to Customer or at Manufacturer's election waived.", _R),
+    ("Material cost increases shall be passed through to Customer or, at Manufacturer's option, waived.", _R),
+    ("Material cost increases shall be passed through to Customer, or at Manufacturer's election waived.", _R),
+    ("Material cost increases shall be passed through to Customer or at the option of Manufacturer absorbed.", _R),
+    ("Material cost increases shall be passed through to Customer at Manufacturer's election.", _C),
+    ("Material cost increases shall be passed through to Customer or at Manufacturer's election to its designee.", _C),
+])
+def test_elective_waiver_is_an_alternative(sentence, label):
+    _assert_single(_COST, sentence, label)
+
+
+# A named metric clears only its own cap, not a second unexplained one.
+
+@pytest.mark.parametrize("sentence,label", [
+    ("Customer shall bear material cost increases; maximum storage capacity is 500 pallets and annual maximum is ten thousand.", _R),
+    ("Customer shall bear material cost increases; maximum storage capacity is 500 pallets with an annual maximum of ten thousand.", _R),
+    ("Customer shall bear material cost increases; annual maximum is ten thousand and maximum storage capacity is 500 pallets.", _R),
+    ("Customer shall bear material cost increases; storage capacity has a maximum of 500 pallets and the annual maximum is ten thousand.", _R),
+    ("Material cost increases shall be passed through to Customer; maximum storage capacity is 500 pallets and annual maximum is ten thousand.", _R),
+    ("Customer shall bear material cost increases; maximum storage capacity is 500 pallets and maximum order quantity is 200 units.", _C),
+    ("Customer shall bear material cost increases; maximum storage capacity is limited to 500 pallets.", _C),
+    ("Customer shall bear material cost increases; storage capacity is limited to a maximum of 500 pallets.", _C),
+    ("Customer shall bear material cost increases; maximum storage capacity is 500 pallets and is limited to 40 pallets per row.", _C),
+    ("Customer shall bear material cost increases; maximum storage capacity, measured monthly, is limited to 500 pallets.", _C),
+])
+def test_each_cap_needs_its_own_metric(sentence, label):
+    _assert_single(_COST, sentence, label)
+
+
+@pytest.mark.parametrize("topic_id,sentence", [
+    (_TARIFF, "Customer shall bear all tariffs"),
+    (_PAY, "Payment terms are net 30"),
+])
+def test_second_unexplained_cap_is_shared_by_topics(topic_id, sentence):
+    metric = "maximum storage capacity is 500 pallets"
+    _assert_single(topic_id, f"{sentence}; {metric} and annual maximum is ten thousand.", _R)
+    _assert_single(topic_id, f"{sentence}; {metric}.", _C)

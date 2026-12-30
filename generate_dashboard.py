@@ -2028,6 +2028,24 @@ _PP_OPERATION = (
     r'(?:storage|warehouse|inventory|stock|order|production|manufacturing|assembly|plant|'
     r'line|batch|lot|shipment|shipping|delivery|pallet|container|tooling|test)'
 )
+# Storage-type costs are independent of the playbook's covered costs. Production
+# and delivery words are not: "production labor" and "freight for delivery" are
+# covered costs, so those words clear only something that is not a cost.
+_PP_INDEPENDENT_OPERATION_RE = re.compile(
+    r'\b(?:storage|warehouse|inventory|stock|order|plant|line|batch|lot|pallet|container|'
+    r'tooling|test)\b',
+    re.I,
+)
+_PP_COVERED_COST_RE = re.compile(
+    r'\b(?:labou?r|freight|components?|(?:raw\s+)?materials?)\b', re.I,
+)
+_PP_ANY_COST_RE = re.compile(
+    r'\b(?:costs?|prices?|pricing|charges?|surcharges?|fees?|expenses?)\b', re.I,
+)
+# Words that go on describing the same thing; others start a time or condition.
+_PP_DESCRIBES_RE = re.compile(
+    r'(?:from|of|in|to|for|with|resulting|arising|attributable|caused|related)$', re.I,
+)
 _PP_METRIC = (
     r'(?:(?:(?:available|total|permitted|allowable|physical|rated|operating|on[\s-]hand|'
     r'purchase|daily|weekly|monthly|annual|unit|'
@@ -2079,6 +2097,12 @@ _PP_SHARE_RE = re.compile(
     rf'\b(?:{_PP_NUMBER_WORD}|\d+)[\s-]+{_PP_ORDINAL}\b(?![\s-]+part(?:y|ies)\b)|'
     rf'\ban?\s+{_PP_ORDINAL}\s+of\b|'
     r'(?<![\d/])\d{1,3}\s*/\s*\d{1,3}(?![\d/])|'
+    # "60:40" but not 1:1, a clock time or an alloy; "60-40 basis"
+    r'(?<![\d:.])(?!1\s*:\s*1\b)(?!(?:[01]?\d|2[0-3]):[0-5]\d\b)'
+    r'\d{1,3}\s*:\s*\d{1,3}\b(?!\s+(?:solder|alloy|tin|blend|mix)\b)|'
+    rf'\b(?!(?:1|one)[\s-]+to[\s-]+(?:1|one)\b)(?:\d{{1,3}}|{_PP_NUMBER_WORD})'
+    rf'(?:\s*[-\u2013]\s*|[\s-]+to[\s-]+)(?:\d{{1,3}}|{_PP_NUMBER_WORD})\s+'
+    r'(?:basis(?!\s+points?)|split|allocation|proportions?)\b|'
     r'(?<![\d.])0?\.\d+\s+(?:of|times)\b|\b(?:at|by)\s+(?:a\s+)?0?\.\d+|'
     # "at the rate in Schedule B" is not shown to be the whole
     r'\b(?:at|in|by)\s+(?:an?|the)\s+(?:\w+\s+){0,2}?'
@@ -2110,15 +2134,27 @@ _PP_PARTIAL_RECOVERY_RE = re.compile(
     r'when\s+customer|provided(?!\s+(?:in|by|under|for|herein)\b))\b',
     re.I,
 )
+# "at Manufacturer's election" is neutral alone; it matters before "waived".
+_PP_SUPPLIER_ELECTION = (
+    r'(?:(?:at|in|by|upon)\s+(?:the\s+)?(?:'
+    r'(?:manufacturer|supplier|seller|contractor)\'s\s+(?:sole\s+|own\s+)?'
+    r'(?:election|option|choice|discretion)|'
+    r'(?:sole\s+)?(?:election|option|choice|discretion)\s+of\s+(?:the\s+)?'
+    r'(?:manufacturer|supplier|seller|contractor))\s*,?\s*)'
+)
 # The increase may go somewhere other than Customer.
 _PP_ALTERNATIVE_RE = re.compile(
-    r'\bor\s+(?:(?:shall|will|may|to|be|is|are|otherwise|instead|partly)\s+)*'
+    rf'\bor\b\s*,?\s*{_PP_SUPPLIER_ELECTION}?(?:(?:shall|will|may|to|be|is|are|otherwise|instead|partly)\s+)*'
     r'(?:absorb\w*|retain\w*|bear|borne|shared?|split|waived?|written\s+off)\b|'
     r'\b(?:customer|buyer|purchaser)\s+(?:and/)?or\s+(?:(?:to|by)\s+)?(?:the\s+)?'
     r'(?:manufacturer|supplier|seller|contractor)\b(?!\'s)|'
     r'\beither\s+(?:party|manufacturer|supplier|seller|customer|buyer)\b|\balternatively\b|'
     r'\b(?:shared|split|divided|apportioned)\b',
     re.I,
+)
+# The same alternative after a comma, where the clause split removed the "or".
+_PP_WAIVED_FRAGMENT_RE = re.compile(
+    rf'^{_PP_SUPPLIER_ELECTION}?(?:be\s+)?(?:absorbed|waived|written\s+off)\b', re.I,
 )
 # Manufacturer keeps some of the cost: "Manufacturer shall absorb <object>".
 _PP_SUPPLIER_KEEPS_RE = re.compile(
@@ -2166,7 +2202,16 @@ _PP_CUSTOMER_DECIDES_RE = re.compile(
 )
 _PP_DECIDED_AMOUNT_RE = re.compile(
     r'\b(?:amounts?|share|portion|percentage|rate|how\s+much|increases?|adjustments?|'
-    r'pass[\s-]+through|recovery|reimbursement|it|them|these|those)\b',
+    r'pass[\s-]+through|recovery|reimbursement|surcharges?|prices?|pricing|'
+    r'(?:allowable|reimbursable|recoverable|applicable|eligible|adjusted|revised|component|'
+    r'material|labou?r|freight)\s+(?:costs?|charges?)|'
+    r'it|them|these|those)\b',
+    re.I,
+)
+# What Customer charges its own buyers is not what it pays Manufacturer.
+_PP_CUSTOMER_OWN_PRICE_RE = re.compile(
+    r'\b(?:(?:its|customer\'s)\s+(?:own\s+)?(?:\w+\s+)?|(?:resale|retail)\s+)'
+    r'(?:prices?|pricing|costs?|charges?)\b',
     re.I,
 )
 _PP_DEDUCTIBLE_RE = re.compile(r'\b(?:deductible|de\s+minimis)\b', re.I)
@@ -2228,6 +2273,17 @@ _PP_CREDIT_TAIL_RE = re.compile(
     r'after\s+(?:deduct\w*|credit\w*))\b.*|'
     r'\b(?:savings?|reductions?|rebates?|discounts?|credits?|refunds?)\s+(?:\w+\s+)?'
     r'(?:from|on|of|in|for|arising|resulting|attributable|caused|related)\b.*',
+    re.I | re.S,
+)
+# "savings from cost increases" is savings: everything describing the savings goes
+# with them. A joined item ("savings and increases", "reductions in X and
+# increases in Y") is a separate item and stays.
+_PP_ADJUST_SAVINGS_RE = re.compile(
+    r'\b(?:reductions?|decreases?)\s+(?:in|to|of|on)\b.*?'
+    r'(?=(?:,|\band\b|\bor\b)\s*(?:\w+\s+){0,3}increases?\b|\band\s+to\s|$)|'
+    r'\b(?:(?:savings?|rebates?|discounts?|credits?|refunds?)\s+'
+    r'(?!(?:and|or|plus|as\s+well\s+as|together\s+with|along\s+with|in\s+addition\s+to)\b)|'
+    r'avoided\s).*?(?=\band\s+to\s|$)',
     re.I | re.S,
 )
 _PP_COST_NOUN_RE = re.compile(r'\b(?:costs?|prices?|pricing|charges?|surcharges?)\b', re.I)
@@ -2455,7 +2511,7 @@ def _pp_has_protection(sentence, topic_id):
             if any(
                 _phrase_matches_pp(clause, phrase)
                 and _PP_PRICE_ADJUST_SCOPE_RE.search(clause)
-                and (_PP_INCREASE_RE.search(clause) or not _PP_SAVINGS_RE.search(clause))
+                and _pp_adjusts_for_increase(clause)
                 and not _pp_recovery_partial(clauses, index)
                 for index, clause in enumerate(clauses)
             ):
@@ -2474,25 +2530,50 @@ def _pp_allocates_cost_change(clause):
     )
 
 
+def _pp_adjusts_for_increase(clause):
+    """True when a price adjustment is not for savings alone."""
+    return bool(
+        not _PP_SAVINGS_RE.search(clause)
+        or _PP_INCREASE_RE.search(_PP_ADJUST_SAVINGS_RE.sub('', clause))
+    )
+
+
 def _pp_object_head(text):
     """The leading noun phrase of ``text``, before any modifier."""
     return _PP_MODIFIER_RE.split(text, maxsplit=1)[0]
 
 
-def _pp_unrelated_operation(clause):
-    """True when ``clause`` is about storage, orders or the like, not increases."""
-    return bool(
-        re.search(rf'\b{_PP_OPERATION}\b', clause, re.I) and not _PP_INCREASE_RE.search(clause)
-    )
+def _pp_unrelated_operation(clause, text):
+    """True when ``text``, a cost or amount in ``clause``, is an independent item.
+
+    The first part of the noun phrase that names an operation or a covered cost
+    decides: "freight costs for delivery" is freight and "costs of storage" is
+    storage. A clause that mentions increases is never independent.
+    """
+    if _PP_INCREASE_RE.search(clause):
+        return False
+    start = 0
+    for modifier in [*_PP_MODIFIER_RE.finditer(text), None]:
+        part = text[start:modifier.start() if modifier else len(text)]
+        if _PP_COVERED_COST_RE.search(part):
+            return False
+        if _PP_INDEPENDENT_OPERATION_RE.search(part):
+            return True
+        if re.search(rf'\b{_PP_OPERATION}\b', part, re.I):
+            return not _PP_ANY_COST_RE.search(part)
+        if modifier is None or not _PP_DESCRIBES_RE.search(modifier.group(0)):
+            return False
+        start = modifier.end()
+    return False
 
 
 def _pp_supplier_keeps_cost(clause):
     """True when ``clause`` leaves Manufacturer some of the cost."""
-    if _pp_unrelated_operation(clause):
-        return False
     for match in _PP_SUPPLIER_KEEPS_RE.finditer(clause):
         head = _pp_object_head(match.group('object'))
         if _PP_SAVINGS_RE.search(head) and not _PP_INCREASE_RE.search(head):
+            continue
+        if _pp_unrelated_operation(clause, match.group('object')):
             continue
         if (
             _PP_KEPT_SHARE_RE.search(head)
@@ -2501,7 +2582,10 @@ def _pp_supplier_keeps_cost(clause):
         ):
             return True
     for match in _PP_COST_SHARED_RE.finditer(clause):
-        head = _pp_object_head(match.group('object') or match.group('shared') or '')
+        shared = match.group('object') or match.group('shared') or ''
+        head = _pp_object_head(shared)
+        if _pp_unrelated_operation(clause, shared):
+            continue
         if _PP_TOPIC_COST_RE.search(head) and (
             _PP_INCREASE_RE.search(head) or not _PP_SAVINGS_RE.search(head)
         ):
@@ -2512,6 +2596,8 @@ def _pp_supplier_keeps_cost(clause):
     subject = clause[:kept.start()]
     if _PP_SAVINGS_RE.search(subject) and not _PP_INCREASE_RE.search(subject):
         return False
+    if _pp_unrelated_operation(clause, subject):
+        return False
     return not subject.strip() or any(
         pattern.search(subject)
         for pattern in (_PP_TOPIC_COST_RE, _PP_KEPT_SHARE_RE, _PP_SHARE_RE)
@@ -2520,11 +2606,16 @@ def _pp_supplier_keeps_cost(clause):
 
 def _pp_customer_decides_amount(clause):
     """True when ``clause`` lets Customer set or refuse what it pays."""
-    return not _pp_unrelated_operation(clause) and any(
-        _PP_DECIDED_AMOUNT_RE.search(_pp_object_head(match.group('object') or match.group('decided')))
-        for match in _PP_CUSTOMER_DECIDES_RE.finditer(clause)
-        if match.group('object') or match.group('decided')
-    )
+    for match in _PP_CUSTOMER_DECIDES_RE.finditer(clause):
+        decided = match.group('object') or match.group('decided') or ''
+        head = _pp_object_head(decided)
+        if (
+            _PP_DECIDED_AMOUNT_RE.search(head)
+            and not _PP_CUSTOMER_OWN_PRICE_RE.search(head)
+            and not _pp_unrelated_operation(clause, decided)
+        ):
+            return True
+    return False
 
 
 def _pp_recovery_partial(clauses, index):
@@ -2563,6 +2654,7 @@ def _pp_recovery_partial(clauses, index):
             return True
         if position > index and (
             _PP_APPROVAL_REQUIRED_RE.search(other)
+            or _PP_WAIVED_FRAGMENT_RE.search(other)
             or (
                 (_PP_SHARE_RE.search(other) or _PP_PARTIAL_RECOVERY_RE.search(other))
                 and (
@@ -2621,13 +2713,40 @@ def _pp_passed_object_is_increase(before, after):
     return False
 
 
+def _pp_caps_only_metrics(clause):
+    """True when every cap word in ``clause`` limits a named operational metric.
+
+    Each joined part is read alone, so a metric clears its own cap and not a
+    second one ("... and annual maximum is ten thousand"). A part that opens with
+    a verb goes on describing the metric before it.
+    """
+    metric = False
+    for part in re.split(r',|\b(?:and|or)\b', clause):
+        part = part.strip()
+        spans = [match.span() for match in _PP_METRIC_LIMIT_RE.finditer(part)]
+        metric = metric and not re.search(r'\S\s+(?:shall|will|must|may|is|are|has|have)\b', part)
+        for cap in _PP_LIMIT_RE.finditer(part):
+            before = part[:cap.start()]
+            if any(start <= cap.start() < end for start, end in spans):
+                continue
+            # "maximum storage capacity is limited to a maximum of 500"
+            if (metric or any(end <= cap.start() for _, end in spans)) and (
+                re.match(r'limited|not', cap.group(0), re.I)
+                or re.search(r'\b(?:limited\s+to|exceed)\s+(?:an?\s+|the\s+)?$', before, re.I)
+            ):
+                continue
+            return False
+        metric = metric or bool(spans)
+    return bool(_PP_METRIC_LIMIT_RE.search(clause))
+
+
 def _pp_recovery_limited(sentence):
     """True when a cap word limits, or may limit, the recovered amount."""
     return any(
         _PP_LIMIT_RE.search(clause)
         and (
             index == 0
-            or not _PP_METRIC_LIMIT_RE.search(clause)
+            or not _pp_caps_only_metrics(clause)
             or _PP_LIMIT_ON_RECOVERY_RE.search(clause)
         )
         for index, clause in enumerate(_pp_clauses(sentence))
