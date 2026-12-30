@@ -1,5 +1,8 @@
 """Independent CRA-04 regression: synthetic clauses and positive controls."""
 import html
+import json
+import re
+from pathlib import Path
 
 import pytest
 
@@ -16,58 +19,87 @@ from generate_dashboard import (
     format_pricing_payment_panel,
 )
 
-
-@pytest.mark.parametrize("sentence,index,expected", [
-    ("Payment terms are net 30. Manufacturer shall deliver products within 60 days of receipt of the purchase order.", 2, _PP_STATUS_COMMITMENT),
-    ("Payment terms are net 30. Payment is due within 60 days of receipt.", 2, _PP_STATUS_CONFLICTING),
-    ("Manufacturer shall have no right of set-off against amounts owed to Customer.", 2, _PP_STATUS_NEEDS_REVIEW),
-    ("Customer shall have no right of set-off against invoices.", 2, _PP_STATUS_COMMITMENT),
-    ("Customer shall bear material cost increases limited to 3% per year.", 0, _PP_STATUS_NEEDS_REVIEW),
-    ("Customer shall bear documented material cost increases.", 0, _PP_STATUS_COMMITMENT),
-    ("All material cost savings shall be passed through to Customer.", 0, _PP_STATUS_NEEDS_REVIEW),
-    ("All documented material cost increases shall be passed through to Customer.", 0, _PP_STATUS_COMMITMENT),
-    ("Material cost changes pass through to Customer.", 0, _PP_STATUS_COMMITMENT),
-    ("Customer shall pay invoices within thirty (30) days, and Manufacturer shall deliver within 90 days of receipt.", 2, _PP_STATUS_COMMITMENT),
-    ("Customer shall bear material cost increases subject to a maximum of 3%.", 0, _PP_STATUS_NEEDS_REVIEW),
-], ids=["delivery","conflict","wrong-party","customer-no-setoff","cap","increase","savings",
-        "pass-through","symmetric-changes","same-sentence-delivery","maximum"])
-def test_pricing_payment_scope(sentence,index,expected):
-    state = dict(contract_type="manufacturing", key_clauses_data=[], risk_assessment_data=[],
-                 recommended_actions="", contract_text=sentence)
-    topic = build_contract_data(state)["pricingPayment"]["topics"][index]
-    assert topic["status"] == expected
-    assert bool(topic.get("proposedAsk")) == (expected != _PP_STATUS_COMMITMENT)
-    assert all(q["text"] in sentence for q in topic["quotes"])
-
-
-# --- Review-finding residuals and controls, asserted by topic id --------------
-# Every case pins the exact quotes and labels, the status, the ask, and the
-# rendered panel. An empty quote map means the sentence must not be selected.
-
 _COST = "component_cost_change"
+_TARIFF = "tariffs_duties"
 _PAY = "payment_timing"
 _NET30 = "Payment terms are net 30."
 _C, _R, _E = _PP_LABEL_COMMITMENT, _PP_LABEL_NEEDS_REVIEW, _PP_LABEL_EXPOSURE
 
 
+# Every case pins the exact quotes and labels in order, the status, the ask, and
+# the rendered panel.
+
 def _topic(topic_id, **state):
     base = dict(contract_type="manufacturing", key_clauses_data=[], risk_assessment_data=[],
                 recommended_actions="")
     topics = build_contract_data({**base, **state})["pricingPayment"]["topics"]
-    return next(t for t in topics if t["id"] == topic_id)
+    matching = [t for t in topics if t["id"] == topic_id]
+    assert len(matching) == 1
+    return matching[0]
+
+
+def _configured_ask(topic_id):
+    playbook = json.loads(
+        (Path(__file__).parents[1] / "playbooks" / "manufacturing.json").read_text("utf-8"))
+    return next(t["proposedAsk"] for t in playbook["pricingPayment"]["topics"]
+                if t["id"] == topic_id)
+
+
+def _assert_panel(topic, status, quotes, ask, section=""):
+    """The rendered topic shows exactly these quotes, each beside its own label."""
+    panel = format_pricing_payment_panel(
+        {"unavailable": False, "truncatedWarning": False, "topics": [topic]})
+    suffix = f" · {section}" if section else ""
+    blocks = re.findall(r"<blockquote[^>]*>(.*?)</blockquote>", panel, re.S)
+    rendered = [tuple(html.unescape(p) for p in re.findall(r"<p[^>]*>(.*?)</p>", b, re.S))
+                for b in blocks]
+    assert rendered == [(text, label + suffix) for text, label in quotes.items()]
+    assert re.findall(r'<p class="demand-commitments-status">(.*?)</p>', panel) == [
+        html.escape(status)]
+    asks = re.findall(r'<p class="demand-commitments-ask">.*?</span>: (.*?)</p>', panel, re.S)
+    assert asks == ([html.escape(ask)] if ask else [])
+    assert (_PP_PROPOSED_ASK_LABEL in panel) == bool(ask)
 
 
 def _assert_topic(topic_id, text, status, quotes):
     topic = _topic(topic_id, contract_text=text)
-    assert {q["text"]: q["label"] for q in topic["quotes"]} == quotes
+    # A list, not a dict: a duplicated, reordered or extra quote must fail.
+    assert [(q["text"], q["label"]) for q in topic["quotes"]] == list(quotes.items())
+    assert all("section" not in q for q in topic["quotes"])
     assert topic["status"] == status
-    assert bool(topic.get("proposedAsk")) == (status != _PP_STATUS_COMMITMENT)
-    panel = format_pricing_payment_panel(
-        {"unavailable": False, "truncatedWarning": False, "topics": [topic]})
-    assert html.escape(status) in panel
-    assert (_PP_PROPOSED_ASK_LABEL in panel) == (status != _PP_STATUS_COMMITMENT)
-    for quote in quotes:
-        assert html.escape(quote) in panel
+    ask = None if status == _PP_STATUS_COMMITMENT else _configured_ask(topic_id)
+    assert topic.get("proposedAsk") == ask
+    _assert_panel(topic, status, quotes, ask)
+
+
+_LABEL_STATUS = {_C: _PP_STATUS_COMMITMENT, _R: _PP_STATUS_NEEDS_REVIEW, _E: _PP_STATUS_EXPOSURE}
+
+
+def _assert_single(topic_id, sentence, label):
+    _assert_topic(topic_id, sentence, _LABEL_STATUS[label], {sentence: label})
+
+
+_DUE_60 = "Payment is due within 60 days of receipt."
+
+
+@pytest.mark.parametrize("text,topic_id,expected,quotes", [
+    (f"{_NET30} Manufacturer shall deliver products within 60 days of receipt of the purchase order.",
+     _PAY, _PP_STATUS_COMMITMENT, {_NET30: _C}),
+    (f"{_NET30} {_DUE_60}", _PAY, _PP_STATUS_CONFLICTING, {_NET30: _C, _DUE_60: _E}),
+    ("Manufacturer shall have no right of set-off against amounts owed to Customer.", _PAY, _PP_STATUS_NEEDS_REVIEW, _R),
+    ("Customer shall have no right of set-off against invoices.", _PAY, _PP_STATUS_COMMITMENT, _C),
+    ("Customer shall bear material cost increases limited to 3% per year.", _COST, _PP_STATUS_NEEDS_REVIEW, _R),
+    ("Customer shall bear documented material cost increases.", _COST, _PP_STATUS_COMMITMENT, _C),
+    ("All material cost savings shall be passed through to Customer.", _COST, _PP_STATUS_NEEDS_REVIEW, _R),
+    ("All documented material cost increases shall be passed through to Customer.", _COST, _PP_STATUS_COMMITMENT, _C),
+    ("Material cost changes pass through to Customer.", _COST, _PP_STATUS_COMMITMENT, _C),
+    ("Customer shall pay invoices within thirty (30) days, and Manufacturer shall deliver within 90 days of receipt.",
+     _PAY, _PP_STATUS_COMMITMENT, _C),
+    ("Customer shall bear material cost increases subject to a maximum of 3%.", _COST, _PP_STATUS_NEEDS_REVIEW, _R),
+], ids=["delivery","conflict","wrong-party","customer-no-setoff","cap","increase","savings",
+        "pass-through","symmetric-changes","same-sentence-delivery","maximum"])
+def test_pricing_payment_scope(text, topic_id, expected, quotes):
+    _assert_topic(topic_id, text, expected, quotes if isinstance(quotes, dict) else {text: quotes})
 
 
 # Finding 1: a long window is payment exposure only when it governs payment.
@@ -173,7 +205,8 @@ def test_wrong_party_setoff_keeps_section_reference():
         "extractedClause": sentence, "summary": "Set-off."}])
     assert topic["quotes"] == [{"text": sentence, "label": _R, "section": "Section 7.2"}]
     assert topic["status"] == _PP_STATUS_NEEDS_REVIEW
-    assert topic["proposedAsk"]
+    assert topic["proposedAsk"] == _configured_ask(_PAY)
+    _assert_panel(topic, _PP_STATUS_NEEDS_REVIEW, {sentence: _R}, _configured_ask(_PAY), "Section 7.2")
 
 
 # Finding 3: a limit withholds protection only when it can limit the recovery.
@@ -235,3 +268,348 @@ def test_savings_only_pass_through_is_review(sentence):
         "full-amount", "relative-clause", "active-increases", "symmetric", "price-changes"])
 def test_cost_increase_pass_through_is_commitment(sentence):
     _assert_topic(_COST, sentence, _PP_STATUS_COMMITMENT, {sentence: _C})
+
+
+# --- Step-3 review counterexamples and near neighbours ------------------------
+
+# Timing: a deadline for something other than paying is neither promise nor exposure.
+
+@pytest.mark.parametrize("sentence", [
+    "Customer may dispute payment within thirty (30) days of receipt.",
+    "Customer shall calculate payment within 60 days of receipt.",
+    "Customer shall dispute any payment within thirty (30) days of receipt.",
+    "Within thirty (30) days of receipt, Customer may dispute payment.",
+    "Customer may dispute an invoice within forty-five (45) days of receipt.",
+    "Payment disputes must be raised within thirty (30) days of receipt.",
+    "Customer shall verify payment within 60 days of receipt.",
+    "Customer shall schedule payment within 60 days of receipt.",
+    "Customer shall approve payment within 60 days of receipt.",
+    "Customer shall calculate payment within thirty (30) days of receipt.",
+    "Customer shall pay invoices when due and may dispute payment within 60 days of receipt.",
+    "Customer shall pay invoices when due and may dispute any invoice within ninety (90) days of receipt.",
+    "Invoices must be disputed within thirty (30) days of receipt.",
+    "Invoices must be properly disputed within 60 days of receipt.",
+    "Customer shall object to payment within thirty (30) days of receipt.",
+    "Customer has the right to challenge payment within thirty (30) days of receipt.",
+    "Customer has thirty (30) days of receipt to dispute payment.",
+    "Customer shall provide notice of payment within 60 days of receipt.",
+    "Customer shall submit payment details within 60 days of receipt.",
+    "Customer shall deliver payment records within thirty (30) days of receipt.",
+    "Payment disputes shall be made within thirty (30) days of receipt.",
+    "Customer may place an invoice in dispute within 60 days of receipt of the invoice.",
+    "Customer shall review invoices and dispute any payment within 60 days of receipt.",
+])
+def test_nonpaying_deadline_is_review(sentence):
+    _assert_single(_PAY, sentence, _R)
+
+
+# Timing: a dispute word that only describes the invoice does not hide a long window.
+
+@pytest.mark.parametrize("sentence", [
+    "Customer shall pay an invoice in dispute within sixty (60) days of receipt.",
+    "Invoices are due within 60 days.",
+    "Customer shall pay any disputed invoice within 60 days of receipt.",
+    "Customer shall pay invoices under dispute within 60 days of receipt.",
+    "Customer shall pay invoices that are not disputed within 60 days of receipt.",
+    "Customer shall pay undisputed invoices within 60 days of receipt.",
+    "Customer shall pay the amount in dispute within 60 days of receipt.",
+    "Customer shall pay invoices, whether or not disputed, within 60 days of receipt.",
+    "Payment of disputed amounts is due within 60 days of receipt.",
+    "Disputed invoices are due within 60 days of receipt.",
+    "Disputed invoices shall be paid within 60 days of receipt.",
+    "Customer shall settle payment within 60 days of receipt.",
+    "Customer shall complete payment within 60 days of receipt.",
+    "Customer shall effect payment within 60 days of receipt.",
+    "Payment terms are ninety (90) days.",
+    "Customer shall promptly pay, without dispute, each invoice within 60 days of receipt.",
+    "Customer shall make any undisputed payment within 60 days of receipt.",
+    "All sums are due within 60 days of the invoice date.",
+    "Fees are due within 60 days of the invoice date.",
+    "Customer shall settle all invoices within 60 days of receipt.",
+    "The balance shall be paid within 60 days of receipt.",
+    "Undisputed amounts are payable within 90 days of receipt.",
+    "Payment shall be remitted within ninety (90) days.",
+    "Payment is made within 60 days of receipt.",
+    "Buyer agrees to pay within 60 days of receipt.",
+    "Payment within 60 days of receipt.",
+    "Payment will be issued within 60 days of receipt.",
+    "Payment shall be initiated within 60 days of receipt.",
+    "Payments shall be delivered within 60 days of receipt.",
+    "Customer shall make payment of undisputed invoices within 60 days of receipt.",
+    "Customer's payment obligation shall fall due within 60 days of receipt.",
+    "Customer shall have 60 days of receipt to pay, and payment is due within 60 days.",
+    "Customer shall review and pay each invoice within 60 days of receipt.",
+])
+def test_long_payment_deadline_is_exposure(sentence):
+    _assert_single(_PAY, sentence, _E)
+
+
+def test_disputed_invoice_long_window_conflicts_with_net_30():
+    other = "Customer shall pay an invoice in dispute within sixty (60) days of receipt."
+    _assert_topic(_PAY, f"{_NET30} {other}", _PP_STATUS_CONFLICTING, {_NET30: _C, other: _E})
+
+
+def test_short_dispute_clock_beside_net_30_is_review_not_conflict():
+    other = "Customer may dispute payment within thirty (30) days of receipt."
+    _assert_topic(_PAY, f"{_NET30} {other}", _PP_STATUS_NEEDS_REVIEW, {_NET30: _C, other: _R})
+
+
+# Timing: genuine short payment terms stay commitments.
+
+@pytest.mark.parametrize("sentence", [
+    "Customer shall pay invoices within thirty (30) days of receipt.",
+    "Payment is due thirty (30) days after the invoice date.",
+    "Payment is due within thirty (30) days of receipt.",
+    "Customer shall pay an invoice in dispute within thirty (30) days of receipt.",
+    "Invoices are payable within thirty (30) days of receipt.",
+    "Customer shall pay all undisputed invoices within thirty (30) days of receipt.",
+    "Payment terms are net 30, and Customer shall pay each invoice in advance.",
+    "Within thirty (30) days of receipt, Customer shall pay each invoice.",
+    "Payment terms are thirty (30) days from the invoice date.",
+    "Customer shall pay invoices within thirty (30) days of receipt net of material cost savings passed through to Customer.",
+    "Customer has thirty (30) days of receipt to pay each invoice.",
+    "Payment shall be made in advance; payment terms are net 30.",
+    "Payment is due upon shipment; payment terms are net 30.",
+    "Payment terms: thirty (30) days of receipt.",
+    "Invoices shall be paid within forty-five (45) days of receipt.",
+    "Customer agrees to pay within thirty (30) days of receipt.",
+    "Customer shall review and pay each invoice within thirty (30) days of receipt.",
+])
+def test_short_payment_deadline_is_commitment(sentence):
+    _assert_single(_PAY, sentence, _C)
+
+
+# Set-off: a conditional ban, or a right that is not Customer's, is review.
+
+@pytest.mark.parametrize("sentence", [
+    "Customer shall have no right of set-off if any invoice is undisputed.",
+    "Customer shall pay Supplier without set-off only for invoices approved by Customer.",
+    "Customer shall have no right of set-off when any invoice is undisputed.",
+    "Customer shall have no right of set-off where the invoice is undisputed.",
+    "Customer shall have no right of set-off for undisputed invoices only.",
+    "Customer shall have no right of set-off provided that invoices are approved.",
+    "Customer shall pay Supplier without set-off so long as the products conform.",
+    "Manufacturer may withhold payment of amounts it owes Customer.",
+    "Manufacturer has the right to set off amounts owed.",
+    "In no event may Customer withhold payment.",
+    "Under no circumstances shall Customer have the right to set off.",
+])
+def test_conditional_or_supplier_setoff_is_review(sentence):
+    _assert_single(_PAY, sentence, _R)
+
+
+# Set-off: a denied right or Manufacturer's own right does not undo Customer's ban.
+
+@pytest.mark.parametrize("sentence", [
+    "Customer shall have no right of set-off.",
+    "Customer shall have no right of set-off and no circumstance exists in which Customer may withhold payment.",
+    "Customer shall pay Supplier without set-off, and Manufacturer may withhold payment of amounts it owes Customer.",
+    "Customer shall pay Supplier without set-off, if any.",
+    "Customer shall have no right of set-off, and in no event may Customer withhold payment.",
+    "Customer may not withhold payment.",
+    "Customer shall pay Supplier without set-off and Manufacturer may withhold payment of amounts it owes Customer.",
+    "Customer shall pay Supplier without set-off or deduction.",
+    "Customer shall pay all amounts when due without set-off or deduction.",
+])
+def test_customer_ban_survives_denied_or_supplier_right(sentence):
+    _assert_single(_PAY, sentence, _C)
+
+
+# Set-off: a right Customer actually keeps is exposure.
+
+@pytest.mark.parametrize("sentence", [
+    "Customer may deduct disputed amounts from any invoice.",
+    "Customer shall have no right of set-off, and Customer may withhold payment of disputed amounts.",
+    "Customer shall have no right of set-off and may deduct disputed amounts.",
+    "Customer shall not set off amounts but may withhold payment of disputed invoices.",
+    "If products fail inspection, Customer may withhold payment.",
+    "No later than ten days after receipt, Customer may withhold payment of disputed amounts.",
+    "There is no limit on the amounts Customer may withhold.",
+    "Customer has the right to set off amounts owed.",
+    "Customer shall have no right of set-off, and Customer has the right to deduct disputed amounts.",
+    "Customer shall have no obligation to pay late fees and may withhold payment.",
+    "Payment may be withheld and Customer may set off disputed amounts.",
+    "Company may withhold payment.",
+    "Manufacturer agrees that Customer may withhold payment.",
+    "Manufacturer shall accept that Buyer may set off disputed amounts.",
+    "Manufacturer shall permit Customer to set off disputed amounts.",
+    "Manufacturer shall honor Customer's right of set-off.",
+    "In no event shall Customer lose its right to set off.",
+    "In no event shall Customer be liable for late fees and may withhold payment.",
+    "Nothing in this Agreement limits Customer's right to deduct amounts.",
+    "There is no circumstance in which Manufacturer may object, and Customer may withhold payment.",
+    "Customer shall have no right of set-off unless Manufacturer defaults.",
+    "Customer, but not Manufacturer, may withhold payment.",
+    "Manufacturer may suspend and Customer may withhold payment.",
+    "If Manufacturer is in breach, Customer may withhold payment.",
+    "Where Manufacturer has failed to deliver, payment may be suspended and the purchaser may withhold sums.",
+    "Where Manufacturer has failed to deliver, purchaser's affiliates may withhold sums.",
+    "Amounts that Manufacturer has invoiced may be deducted, and Customer may offset them.",
+])
+def test_live_customer_withholding_right_is_exposure(sentence):
+    _assert_single(_PAY, sentence, _E)
+
+
+# Cost: capped, partial, conditional, credit-only or ambiguous recovery is review.
+
+@pytest.mark.parametrize("sentence", [
+    "Customer shall bear documented material cost increases; the maximum per annum is EUR 10,000.",
+    "Customer shall bear documented material cost increases; the annual maximum per contract year is ten thousand dollars.",
+    "Material cost increases shall be passed through to Customer at a rate of 50%.",
+    "50% of material cost increases shall be passed through to Customer.",
+    "Manufacturer shall pass through to Customer 50% of material cost increases.",
+    "Manufacturer shall pass through to Customer material cost increases at a rate of 50%.",
+    "Material cost increases shall be passed through to Customer only with Customer's written approval.",
+    "Only approved material cost increases shall be passed through to Customer.",
+    "All rebates arising from material cost increases and component price changes shall be passed through to Customer.",
+    "Customer shall pay invoices net of material cost savings passed through to Customer.",
+    "Customer shall bear material cost increases; the ceiling per year is GBP 5,000.",
+    "Customer shall bear material cost increases; an annual maximum applies.",
+    "Customer shall bear material cost increases; Customer's maximum is five thousand euros per year.",
+    "Customer shall bear material cost increases; Manufacturer shall apply a maximum of 3% per year.",
+    "Customer shall bear material cost increases, and the parties shall observe a maximum per annum.",
+    "Customer shall bear material cost increases; the maximum shall be EUR 10,000 per year.",
+    "Customer shall bear material cost increases; Manufacturer shall maintain a maximum of EUR 5,000.",
+    "Customer shall bear material cost increases; Customer's maximum contribution is EUR 10,000.",
+    "Customer shall bear material cost increases; the maximum increase is 5%.",
+    "Customer shall bear material cost increases; maximum storage and cost recovery is 5%.",
+    "Customer shall bear material cost increases; storage charges are subject to a maximum of $500.",
+    "Material cost increases shall be passed through to Customer at 50%.",
+    "Material cost increases shall be passed through to Customer at fifty percent.",
+    "Half of all material cost increases shall be passed through to Customer.",
+    "One-half of material cost increases shall be passed through to Customer.",
+    "A portion of material cost increases shall be passed through to Customer.",
+    "Material cost increases shall be passed through to Customer in part.",
+    "Material cost increases shall be partially passed through to Customer.",
+    "Material cost increases shall be passed through to Customer upon Customer's approval.",
+    "Material cost increases shall be passed through to Customer following approval by Customer.",
+    "Material cost increases exceeding 5% shall be passed through to Customer.",
+    "Savings, rather than material cost increases, shall be passed through to Customer.",
+    "Material cost savings but not increases shall be passed through to Customer.",
+    "Material cost increases shall be passed through to Customer less any savings retained by Manufacturer.",
+    "Material cost savings shall be passed through to Customer and 50% of material cost increases shall be passed through to Customer.",
+    "Material cost increases shall be passed through to Customer and Customer approval is required.",
+    "Savings from material cost reductions and price changes shall be passed through to Customer.",
+    "Credits resulting from material cost increases or component price changes shall be passed through to Customer.",
+    "Customer shall pay invoices less material cost savings passed through to Customer.",
+    "Customer shall pay each invoice after material cost reductions are passed through to Customer.",
+    "Customer shall pay invoices net of savings from material cost changes.",
+    "Customer shall pay invoices reduced by component price changes in Customer's favor.",
+    "Customer shall bear 50% of material cost increases.",
+    "Customer shall pay invoices, and material cost savings shall be passed through to Customer.",
+    "Customer shall reimburse Manufacturer for approved material cost increases only.",
+    "Customer shall bear material cost increases; annual cap: EUR 10,000.",
+    "Customer shall bear material cost increases; the annual cap is EUR 10,000.",
+    "Customer shall bear material cost increases; the maximum per annum, regardless of volume, is ten thousand.",
+    "Customer shall bear material cost increases; regardless of volume the maximum is ten thousand.",
+    "Customer shall bear material cost increases; in any year the maximum is ten thousand.",
+    "Customer shall bear material cost increases; the maximum per unit is ten.",
+    "Customer shall bear material cost increases; the maximum for each quantity shipped is ten.",
+    "Customer shall bear material cost increases; the volume-based maximum is ten thousand.",
+    "Customer shall bear material cost increases; for storage and materials the maximum is ten thousand.",
+    "Customer shall bear material cost increases; the inventory maximum is EUR 5,000.",
+    "Customer shall bear material cost increases; Customer's exposure shall not exceed ten thousand per annum.",
+    "Customer shall bear material cost increases; this shall not exceed 10% per annum.",
+    "Customer shall bear material cost increases; storage capacity shall not exceed 500 pallets.",
+    "Customer shall bear material cost increases, but only at a rate of 50%.",
+    "Customer shall bear material cost increases; Customer's prior written approval is required.",
+    "Material cost increases shall be passed through to Customer, but only in part.",
+    "Material cost increases shall be passed through to Customer; such pass-through is at 50%.",
+    "Material cost increases shall be passed through to Customer at one hundred basis points per quarter.",
+    "Fifty (50) percent of material cost increases shall be passed through to Customer.",
+    "Two-thirds of material cost increases shall be passed through to Customer.",
+    "The first 5% of material cost increases shall be passed through to Customer.",
+    "Material cost increases shall be shared equally and passed through to Customer.",
+    "Material cost increases shall be passed through to Customer at a 0.5 ratio.",
+    "Material cost increases shall be passed through to Customer when Customer agrees in writing.",
+    "Material cost increases shall be passed through to Customer at Customer's discretion.",
+    "Material cost increases agreed by Customer shall be passed through to Customer.",
+    "Material cost increases shall be passed through to Customer after a 5% deductible.",
+    "Material cost increases shall be passed through to Customer to the extent Customer agrees.",
+    "Material cost increases shall be passed through to Customer provided Customer agrees.",
+    "Material cost increases shall be passed through to Customer beyond a threshold of 5%.",
+    "Savings on component costs and material cost increases avoided shall be passed through to Customer.",
+    "Customer shall pay invoices with a credit for material cost increases avoided and savings passed through to Customer.",
+    "Customer shall pay invoices after savings from material cost changes are passed through to Customer.",
+    "Customer shall pay invoices, net of rebates arising from material cost increases and component price changes passed through to Customer.",
+    "Customer shall pay invoices adjusted for material cost savings passed through to Customer.",
+    "Manufacturer may adjust prices to reflect material cost savings.",
+    "Customer shall pay invoices and Manufacturer shall ensure material cost savings are passed through to Customer.",
+    "Customer shall bear all component price increases and Manufacturer shall bear all labor.",
+])
+def test_incomplete_cost_recovery_is_review(sentence):
+    _assert_single(_COST, sentence, _R)
+
+
+# Cost: full recovery stays a commitment beside unrelated limits and savings.
+
+@pytest.mark.parametrize("sentence", [
+    "Customer shall bear documented material cost increases; Manufacturer shall maintain maximum storage capacity at 75% utilization.",
+    "All material cost increases as well as savings shall be passed through to Customer.",
+    "All material cost savings shall be passed through to Customer and all material cost increases shall be passed through to Customer.",
+    "Customer shall bear material cost increases; Manufacturer shall maintain a maximum inventory level of 500 units.",
+    "Customer shall bear material cost increases; the maximum order quantity is 10,000 units.",
+    "Customer shall bear material cost increases; the maximum lead time is 12 weeks.",
+    "100% of material cost increases shall be passed through to Customer.",
+    "Material cost increases shall be passed through to Customer at 100%.",
+    "Material cost increases shall be passed through to Customer in full.",
+    "All material cost increases shall be passed through to Customer upon written notice.",
+    "All material cost increases shall be passed through to Customer at cost.",
+    "Material cost increases together with savings shall be passed through to Customer.",
+    "Material cost increases shall be passed through to Customer and savings shall be passed through to Customer.",
+    "Rebates and material cost increases shall be passed through to Customer.",
+    "Customer shall pay all material cost increases passed through to Customer.",
+    "Customer shall pay material cost increases within thirty (30) days of invoice.",
+    "Customer shall reimburse Manufacturer for all material cost increases.",
+    "Customer shall pay all PPV on material costs.",
+    "Customer shall pay any surcharge on raw materials.",
+    "Customer shall bear material cost changes.",
+    "Customer shall pay the price increases resulting from material cost changes.",
+    "Customer shall bear material cost increases, and Manufacturer shall limit storage to a maximum capacity of 500 pallets.",
+    "One hundred percent of material cost increases shall be passed through to Customer.",
+    "One hundred percent (100%) of material cost increases shall be passed through to Customer.",
+    "All component price increases and material cost savings shall be passed through to Customer.",
+    "Manufacturer shall pass through to Customer all material cost increases and all material cost savings.",
+    "All material cost increases, as well as all material cost decreases, shall be passed through to Customer.",
+    "Material cost savings and material cost increases shall be passed through to Customer.",
+    "Customer shall pay raw material costs passed through by Manufacturer.",
+    "Customer shall pay for all documented material cost increases on written notice.",
+    "Customer shall reimburse Manufacturer for all PPV on material costs incurred.",
+    "Manufacturer may increase component prices on written notice.",
+    "Customer agrees that all material cost increases shall be passed through to Customer.",
+    "As provided in Section 4, all material cost increases shall be passed through to Customer.",
+    "Customer shall bear material cost increases; storage capacity has a maximum of 500 pallets.",
+    "Customer shall bear material cost increases as provided in Schedule A.",
+])
+def test_full_cost_recovery_is_commitment(sentence):
+    _assert_single(_COST, sentence, _C)
+
+
+# Tariffs share the cap rule: a cap withholds the commitment.
+
+@pytest.mark.parametrize("sentence", [
+    "Customer shall bear all tariff increases; the maximum per annum is EUR 10,000.",
+    "Customer shall bear all tariff increases; the annual maximum per contract year is ten thousand dollars.",
+    "Customer shall bear all tariffs, and the maximum is 10,000 per year.",
+    "Customer shall bear all tariffs; the annual cap is EUR 10,000.",
+])
+def test_capped_tariff_recovery_is_review(sentence):
+    _assert_single(_TARIFF, sentence, _R)
+
+
+# Tariffs: an unrelated operational limit does not.
+
+@pytest.mark.parametrize("sentence", [
+    "Customer shall bear all tariff increases; Manufacturer shall provide maximum storage capacity.",
+    "Customer shall bear all tariff increases; Manufacturer shall maintain maximum storage capacity at 75% utilization.",
+    "Customer shall bear all tariffs and duties.",
+])
+def test_unrelated_limit_keeps_tariff_commitment(sentence):
+    _assert_single(_TARIFF, sentence, _C)
+
+
+def test_net_of_savings_affects_cost_topic_but_not_payment_topic():
+    sentence = ("Customer shall pay invoices within thirty (30) days of receipt net of material cost "
+                "savings passed through to Customer.")
+    _assert_single(_COST, sentence, _R)
+    _assert_single(_PAY, sentence, _C)

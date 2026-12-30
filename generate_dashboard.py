@@ -1785,11 +1785,6 @@ _PP_TIMING_DURATION_PROTECTION = frozenset({
     'in advance',
     'upon shipment',
 })
-_PP_PAYMENT_OBLIGATION_RE = re.compile(
-    r'\b(?:pay|pays|paid|payable|payment|payments|due|'
-    r'remit|remits|remitted|remittance)\b',
-    re.I,
-)
 # A no-set-off prohibition with a carve-out still leaves Customer a
 # withholding / set-off path, so it is not an unqualified commitment.
 _PP_SETOFF_CARVEOUT_RE = re.compile(
@@ -1932,32 +1927,47 @@ _PP_PAYMENT_TRIGGER_RE = re.compile(
     re.I,
 )
 # What a "within N days" window governs. ``pay`` and ``other`` are actions and
-# the one nearest the window wins; the ``weak_`` nouns count only when no
-# action has been seen, so "dispute payment within 90 days" stays a dispute.
-_PP_PAY_ACTION = (
-    r'pay|pays|paid|payable|remit|remits|remitted|remittance|net\s+\d+|'
-    r'(?:make|submit|provide|deliver|render|issue|send|tender)s?\s+(?:\w+\s+){0,2}?payments?'
+# the one nearest the window wins; the ``weak_pay`` noun counts only when no
+# action has been seen. Only listed payment verbs count as paying, so
+# "calculate payment within 60 days" is a deadline for something else.
+_PP_NOT_A_PAYMENT = (
+    r'(?:disput\w*|notices?|proofs?|evidence|confirmations?|records?|details?|'
+    r'reports?|requests?|receipts?|statements?|claims?|objections?|instructions?|'
+    r'information|documentation|schedules?|audits?|reviews?|queries|calculations?)'
 )
-_PP_NOT_PAYING = (
-    r'disput\w*|contest\w*|challeng\w*|question\w*|refund\w*|return\w*|audit\w*|'
-    r'review\w*|reject\w*|withhold|suspend|acknowledge|confirm|verify|notify'
+_PP_PAYMENT_NOUN = rf'payments?\b(?!\s+{_PP_NOT_A_PAYMENT}\b)'
+_PP_PAY_ACTION = (
+    r'(?:pay|pays|paid|payable|remit|remits|remitted|remittance|net\s+\d+|'
+    r'(?:make|submit|provide|deliver|render|issue|send|tender|process|wire|'
+    r'arrange|settle|complete|effect|release|transfer|transmit|initiate|execute)s?\s+'
+    rf'(?:(?!{_PP_NOT_A_PAYMENT}\b)\w+\s+){{0,3}}?{_PP_PAYMENT_NOUN}|'
+    r'settles?\s+(?:\w+\s+){0,3}?(?:invoices?|amounts?|sums?|balances?))'
 )
 _PP_WINDOW_ACTION_RE = re.compile(
     r'\b(?:'
     rf'(?P<pay>{_PP_PAY_ACTION}|payment\s+(?:terms?|period|window)|'
     r'payments?\s+(?:shall|will|must|may)\s+(?:(?:not|be|\w+ly)\s+)*'
-    rf'(?!(?:not|be|\w+ly|{_PP_NOT_PAYING})\b)\w+|'
-    r'(?:shall|will|must|may)\s+(?:(?:not|be|\w+ly)\s+)*'
-    rf'(?!(?:not|be|\w+ly|{_PP_NOT_PAYING})\b)\w+\s+'
-    r'(?:(?:for|the|each|all|any|its|such|full)\s+){0,3}payments?|'
-    r'(?:payments?|invoices?|amounts?|sums?|balances?)\b[^;]{0,80}?'
-    r'\b(?:is|are|be|becomes?|falls?)\s+(?:due|made|received))|'
-    r'(?P<weak_other>not\s+(?:\w+\s+){0,2}?disput\w*)|'
+    r'(?:due|made|paid|received|wired|sent|remitted|settled|completed|effected|'
+    r'processed|released|transferred|transmitted|tendered|issued|initiated|delivered|'
+    r'submitted|provided|rendered|executed|arranged|posted|credited|cleared|run|extend)|'
+    rf'(?:payments?|invoices?|amounts?|sums?|balances?|fees|charges|deposits?)\b'
+    rf'(?!\s+{_PP_NOT_A_PAYMENT}\b)[^;]{{0,80}}?'
+    r'\b(?:is|are|be|becomes?|falls?)\s+(?:due|made|received|settled))|'
     r'(?P<other>disput\w*|'
+    r'to\s+(?:contest|challenge|question|audit|review|reject|withhold|suspend|'
+    r'acknowledge|confirm|verify|notify|calculate|approve|schedule|refund|return)|'
     r'(?:shall|will|must|may)\s+(?:(?:not|be|\w+ly)\s+)*'
     rf'(?!(?:{_PP_PAY_ACTION}|due|made|received|not|be|\w+ly|and|within)\b)\w+)|'
     r'(?P<weak_pay>payments?)'
     r')\b',
+    re.I,
+)
+# "an invoice in dispute" and "disputed amounts" describe what is paid; only
+# "dispute payment" or "must be disputed" is something done by a deadline.
+_PP_DISPUTE_MODIFIER_RE = re.compile(
+    r'(?P<action>\b(?:shall|will|must|may)\s+(?:not\s+)?be\s+(?:\w+ly\s+)?disputed\b)|'
+    r'\b(?:in|under|without|subject\s+to)\s+(?:(?:any|a|good[\s-]faith|bona\s+fide)\s+)*'
+    r'disputes?\b|\bdisputed\b',
     re.I,
 )
 _PP_CUSTOMER = r'\b(?:customer|buyer|purchaser)'
@@ -1980,22 +1990,75 @@ _PP_CUSTOMER_PROHIBITION_RES = (
         re.I,
     ),
 )
+# A trailing "if any" qualifies nothing; "if any invoice is ..." is a condition.
 _PP_PROHIBITION_CONDITION_RE = re.compile(
-    r'\b(?:if(?!\s+any\b)|unless|except|until|provided\s+that|subject\s+to|'
-    r'to\s+the\s+extent|other\s+than|save\s+for)\b',
+    r'\b(?:if(?!\s+any\s*(?:[.,;)]|$))|unless|except|until|provided|subject\s+to|'
+    r'to\s+the\s+extent|other\s+than|save\s+for|only|when(?!\s+due\b)|where|'
+    r'(?:so|as)\s+long\s+as|in\s+the\s+event|in\s+case)\b',
     re.I,
 )
-_PP_LIMIT_RE = re.compile(r'\b(?:limited\s+to|not\s+exceed|maximum|ceiling)\b', re.I)
-# A separate clause's limit is unrelated only when it states its own
-# obligation and nothing in it could refer back to the recovered amount.
-_PP_OWN_OBLIGATION_RE = re.compile(r'\b(?:shall|will|must|may|is|are|has|have)\b', re.I)
-_PP_LIMIT_ON_RECOVERY_RE = re.compile(
-    r'[$%]|\b(?:percent|costs?|prices?|pricing|increases?|adjustments?|changes?|'
-    r'charges?|surcharges?|tariffs?|duties|amounts?|sums?|totals?|aggregate|fees?|rates?|'
-    r'pay\w*|bear\w*|reimburs\w*|recover\w*|invoices?|interest|liabilit\w+|'
-    r'obligations?|responsibilit\w+|share|portion|it|this|that|these|those|such|'
-    r'(?:maximum|ceiling)\s+(?:is|are|shall|will|must|may|of))\b',
+# "no circumstance exists in which Customer [may withhold]": the text just
+# before a withholding phrase that denies the right instead of granting it.
+_PP_DENIED_RIGHT_RE = re.compile(
+    r'\bno\s+(?:circumstances?|event|case|instance|situation|time)\s+'
+    r'(?:(?:exists?|arises?|is|are)\s+)?'
+    r'(?:(?:in|under|by|on)\s+which\s+|where\s+|when\s+|whereby\s+|that\s+)?'
+    r'(?:(?:shall|will|may|must|can)\s+)?(?:(?:the\s+)?(?:customer|buyer|purchaser)\s+)?'
+    r'(?:may\s+)?(?:be\s+(?:entitled|permitted|allowed)\s+to\s+)?'
+    r'(?:have\s+(?:the\s+|a\s+|any\s+)?)?(?:right\s+(?:of|to)\s+)?$',
     re.I,
+)
+_PP_SUPPLIER_SUBJECT_RE = re.compile(
+    _PP_SUPPLIER + r'\s+(?:shall|will|may|must|has|is)\b', re.I,
+)
+_PP_SUPPLIER_HAS_RIGHT_RE = re.compile(
+    _PP_SUPPLIER + r'\s+(?:(?:shall|will)\s+have|has|retains?|reserves?)\s+'
+    r'(?:the\s+|a\s+|any\s+)?(?:right\s+(?:of|to)\s+)?$',
+    re.I,
+)
+_PP_LIMIT_RE = re.compile(
+    r'\b(?:limited\s+to|not\s+exceed|maximum|ceiling|caps?)\b', re.I,
+)
+# A separate clause's limit is unrelated only when it is bound to a named
+# operational metric and nothing in the clause refers to money or the
+# recovery. An ambiguous cap stays a limit.
+_PP_METRIC = (
+    r'(?:capacity|storage|inventory|stock|quantit(?:y|ies)|volumes?|lead[\s-]+times?|'
+    r'temperatures?|humidity|weights?|heights?|dimensions?|headcount|throughput|'
+    r'output|utili[sz]ation|pallets?|units?|batch\s+sizes?|order\s+sizes?)\b'
+)
+_PP_METRIC_LIMIT_RE = re.compile(
+    # "maximum storage capacity"
+    r'\b(?:maximum|ceiling|caps?)\s+'
+    rf'(?:(?!(?:per|of|is|are|shall|will|must|may|for|in|on|at)\b)\w+\s+){{0,2}}?{_PP_METRIC}|'
+    # "Storage capacity has a maximum of 500": the metric is the subject
+    r'^(?:(?!(?:maximum|ceiling|caps?|per|for|of|in|on|at|regardless)\b)[\w\'-]+\s+){0,4}?'
+    rf'{_PP_METRIC}\s+(?:shall|will|must|may|is|are|has|have)\b[^,]*?'
+    r'\b(?:limited\s+to|maximum|ceiling|caps?)\b',
+    re.I,
+)
+_PP_LIMIT_ON_RECOVERY_RE = re.compile(
+    r'[$€£¥]|\b(?:USD|EUR|GBP|JPY|CNY|RMB|CAD|AUD|CHF|MXN|INR|SGD|dollars?|euros?|'
+    r'pounds?|yen|yuan|pesos?|rupees?|francs?|costs?|prices?|pricing|increases?|'
+    r'adjustments?|changes?|charges?|surcharges?|tariffs?|duties|amounts?|sums?|totals?|'
+    r'aggregate|fees?|rates?|pay\w*|bear\w*|reimburs\w*|recover\w*|contribut\w*|'
+    r'invoices?|interest|liabilit\w+|obligations?|responsibilit\w+|share|portion|it|'
+    r'this|that|these|those|such)\b',
+    re.I,
+)
+# Customer takes less than the whole increase, or takes it only conditionally.
+_PP_PARTIAL_RECOVERY_RE = re.compile(
+    r'(?<![\d.])(?!100(?:\.0+)?\s*(?:%|per\s?cent\b))\d+(?:\.\d+)?\s*(?:%|per\s?cent\b)|'
+    r'\b(?!hundred\b)[a-z]+\s+(?:\(\d+\)\s*)?per\s?cent\b|'
+    r'\b(?:half|one[\s-]third|two[\s-]thirds|quarters?|portion|part|partial\w*|'
+    r'share\s+of|pro[\s-]rata|only|net\s+of|minus|less(?!\s+than)|'
+    r'approv\w+|consent\w*|agree[sd]?(?!\s+(?:that|to)\b)|discretion|ratio|'
+    r'basis\s+points?|to\s+the\s+extent|(?:so|as)\s+long\s+as|until|'
+    r'when\s+customer|provided(?!\s+(?:in|by|under|for|herein)\b))\b',
+    re.I,
+)
+_PP_APPROVAL_REQUIRED_RE = re.compile(
+    r'\b(?:approval|consent)\s+(?:is|are|shall|must|will)\b', re.I,
 )
 # What is passed through, read from the head of each listed item, so "savings
 # from cost changes" is savings and "costs" in a modifier does not count.
@@ -2005,7 +2068,8 @@ _PP_PASS_THROUGH_AUX_RE = re.compile(
 )
 _PP_PREDICATE_RE = re.compile(r'\b(?:shall|will|must|may)\s+\w+', re.I)
 _PP_WHOLE_OF_RE = re.compile(
-    r'^\s*(?:all|any|each|(?:the\s+)?(?:full|entire|total)\s+(?:amount|value|cost))\s+of\s+',
+    r'^\s*(?:all|any|each|100\s*%|(?:one\s+)?hundred\s+per\s?cent(?:\s*\(100\s*%\))?|'
+    r'(?:the\s+)?(?:full|entire|total)\s+(?:amount|value|cost))\s+of\s+',
     re.I,
 )
 _PP_MODIFIER_RE = re.compile(
@@ -2015,17 +2079,33 @@ _PP_MODIFIER_RE = re.compile(
 )
 _PP_SAVINGS_RE = re.compile(
     r'\b(?:savings?|reductions?|reduced|decreas\w+|rebates?|discounts?|credits?|'
-    r'refunds?|lower|downward|favou?rable|avoided)\b',
+    r'refunds?|lower|downward|favou?r(?:able)?|avoided)\b',
     re.I,
 )
 _PP_INCREASE_RE = re.compile(
-    r'\bincreases?\b|\bsurcharges?\b|'
+    r'\bincreases?\b|\bsurcharges?\b|\bupward\b|'
     r'\b(?:increased|additional|incremental|higher|excess|extra)\s+(?:\w+\s+){0,4}?'
     r'(?:costs?|prices?|charges?|expenses?)\b',
     re.I,
 )
 _PP_SYMMETRIC_CHANGE_RE = re.compile(
     r'\b(?:cost|price)\s+changes?\b|\bchanges?\s+(?:in|to)\b', re.I,
+)
+_PP_ITEM_SPLIT_RE = re.compile(
+    r',|&|\b(?:and|or|plus|as\s+well\s+as|together\s+with|along\s+with|in\s+addition\s+to)\b',
+    re.I,
+)
+# "savings, rather than increases," names what is not passed through.
+_PP_EXCLUDED_ITEM_RE = re.compile(
+    r'\b(?:rather\s+than|instead\s+of|but\s+not|excluding|other\s+than)\b[^,]*', re.I,
+)
+# What is taken off a bill, and everything describing it, is not recovered.
+_PP_CREDIT_TAIL_RE = re.compile(
+    r'\b(?:net\s+of|less(?!\s+than)|minus|(?:reduced|decreased|offset)\s+by|'
+    r'after\s+(?:deduct\w*|credit\w*))\b.*|'
+    r'\b(?:savings?|reductions?|rebates?|discounts?|credits?|refunds?)\s+(?:\w+\s+)?'
+    r'(?:from|on|of|in|for|arising|resulting|attributable|caused|related)\b.*',
+    re.I | re.S,
 )
 _PP_COST_NOUN_RE = re.compile(r'\b(?:costs?|prices?|pricing|charges?|surcharges?)\b', re.I)
 
@@ -2082,6 +2162,14 @@ def _pp_mask_payment_triggers(text):
     )
 
 
+def _pp_mask_dispute_modifiers(text):
+    """Blank out dispute words that only describe an invoice, keeping offsets."""
+    return _PP_DISPUTE_MODIFIER_RE.sub(
+        lambda match: match.group(0) if match.group('action') else ' ' * len(match.group(0)),
+        text,
+    )
+
+
 def _pp_window_governs_payment(clause, start):
     """True when the time window at ``start`` is a deadline for paying.
 
@@ -2089,11 +2177,12 @@ def _pp_window_governs_payment(clause, start):
     clause is governed by the first action after it.
     """
     governor = None
-    for match in _PP_WINDOW_ACTION_RE.finditer(_pp_mask_payment_triggers(clause)):
+    text = _pp_mask_dispute_modifiers(_pp_mask_payment_triggers(clause))
+    for match in _PP_WINDOW_ACTION_RE.finditer(text):
         if match.start() >= start and governor:
             break
         kind = str(match.lastgroup)
-        if governor is None or not kind.startswith('weak_'):
+        if governor is None or kind != 'weak_pay':
             governor = kind.removeprefix('weak_')
     return governor == 'pay'
 
@@ -2116,6 +2205,29 @@ def _pp_phrase_governs_payment(clause, phrase):
     )
 
 
+def _pp_right_is_live(clause, phrase):
+    """True when ``phrase`` in ``clause`` leaves Customer a withholding right.
+
+    The right must not be Manufacturer's own and must not be denied. Each
+    "may withhold" is judged where it stands, so it survives beside a set-off
+    ban; other phrases are also cleared by a ban in the same clause.
+    """
+    for match in re.finditer(r'\b' + re.escape(phrase) + r'\b', clause, re.I):
+        before = clause[:match.start()]
+        if _PP_DENIED_RIGHT_RE.search(before):
+            continue
+        if phrase.startswith('may ') or re.search(r'\bmay\s+$', before, re.I):
+            holders = list(_PP_SUPPLIER_SUBJECT_RE.finditer(clause, 0, match.end()))
+            if holders and not re.search(
+                _PP_CUSTOMER + r'\b', clause[holders[-1].end():match.start()], re.I,
+            ):
+                continue
+            return True
+        if not _pp_payment_right_negated(clause) and not _PP_SUPPLIER_HAS_RIGHT_RE.search(before):
+            return True
+    return False
+
+
 def _pp_has_exposure(sentence, topic_id):
     """True when the sentence matches an exposure pattern for ``topic_id``."""
     phrases = _PP_EXPOSURE_PHRASES.get(topic_id) or ()
@@ -2126,12 +2238,7 @@ def _pp_has_exposure(sentence, topic_id):
     clauses = _pp_clauses(sentence)
     for phrase in phrases:
         if phrase in _PP_PAYMENT_RIGHT_EXPOSURE:
-            if any(
-                _phrase_matches_pp(clause, phrase)
-                # "may withhold" is a live right even beside a set-off ban.
-                and (phrase.startswith('may ') or not _pp_payment_right_negated(clause))
-                for clause in clauses
-            ):
+            if any(_pp_right_is_live(clause, phrase) for clause in clauses):
                 return True
             continue
         if _phrase_matches_pp(sentence, phrase):
@@ -2179,11 +2286,7 @@ def _pp_has_protection(sentence, topic_id):
             if phrase in _PP_INTEREST_PROTECTION and _pp_interest_waived(sentence):
                 continue
             if phrase in _PP_TIMING_DURATION_PROTECTION:
-                if not any(
-                    _phrase_matches_pp(clause, phrase)
-                    and _PP_PAYMENT_OBLIGATION_RE.search(clause)
-                    for clause in clauses
-                ):
+                if not any(_pp_phrase_governs_payment(clause, phrase) for clause in clauses):
                     continue
             return True
         return False
@@ -2206,15 +2309,20 @@ def _pp_has_protection(sentence, topic_id):
         ):
             if any(
                 _phrase_matches_pp(clause, phrase)
-                and _PP_COST_CHANGE_SCOPE_RE.search(clause)
-                for clause in clauses
+                and _pp_allocates_cost_change(clause)
+                and not _pp_recovery_partial(clauses, index)
+                for index, clause in enumerate(clauses)
             ):
                 return True
             continue
         if topic_id == 'component_cost_change' and phrase in (
             'passed through to Customer', 'pass through to Customer',
         ):
-            if any(_pp_passes_through_increase(clause) for clause in clauses):
+            if any(
+                _pp_passes_through_increase(clause)
+                and not _pp_recovery_partial(clauses, index)
+                for index, clause in enumerate(clauses)
+            ):
                 return True
             continue
         if (
@@ -2224,6 +2332,7 @@ def _pp_has_protection(sentence, topic_id):
             if any(
                 _phrase_matches_pp(clause, phrase)
                 and _PP_PRICE_ADJUST_SCOPE_RE.search(clause)
+                and (_PP_INCREASE_RE.search(clause) or not _PP_SAVINGS_RE.search(clause))
                 for clause in clauses
             ):
                 return True
@@ -2232,15 +2341,51 @@ def _pp_has_protection(sentence, topic_id):
     return False
 
 
+def _pp_allocates_cost_change(clause):
+    """True when a Customer pay/bear clause covers a cost change, not a credit."""
+    owed = _PP_CREDIT_TAIL_RE.sub('', clause)
+    return bool(
+        _PP_COST_CHANGE_SCOPE_RE.search(owed)
+        and (_PP_INCREASE_RE.search(owed) or not _PP_SAVINGS_RE.search(owed))
+    )
+
+
+def _pp_recovery_partial(clauses, index):
+    """True when the recovery in ``clauses[index]`` is partial or conditional.
+
+    A later clause counts when it is a fragment of the same promise ("but only
+    at 50%"), refers back to the recovery, or requires an approval.
+    """
+    return bool(_PP_PARTIAL_RECOVERY_RE.search(clauses[index])) or any(
+        _PP_APPROVAL_REQUIRED_RE.search(later)
+        or (
+            _PP_PARTIAL_RECOVERY_RE.search(later)
+            and (
+                not re.search(r'\b(?:shall|will|must|may|is|are|has|have)\b', later, re.I)
+                or re.search(r'\b(?:it|this|that|these|those|such)\b', later, re.I)
+            )
+        )
+        for later in clauses[index + 1:]
+    )
+
+
 def _pp_passes_through_increase(clause):
-    """True when what is passed through to Customer includes cost increases."""
-    match = _PP_PASS_THROUGH_RE.search(clause)
-    if not match:
-        return False
-    passed = _PP_PASS_THROUGH_AUX_RE.sub('', clause[:match.start()])
+    """True when any pass-through to Customer in ``clause`` covers increases."""
+    matches = list(_PP_PASS_THROUGH_RE.finditer(clause))
+    for index, match in enumerate(matches):
+        start = matches[index - 1].end() if index else 0
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(clause)
+        if _pp_passed_object_is_increase(clause[start:match.start()], clause[match.end():end]):
+            return True
+    return False
+
+
+def _pp_passed_object_is_increase(before, after):
+    """True when the object of one pass-through predicate includes increases."""
+    passed = _PP_PASS_THROUGH_AUX_RE.sub('', before)
     if not passed.strip() or re.search(_PP_SUPPLIER + r'\s*$', passed, re.I):
         # Active voice: "Manufacturer shall pass through to Customer <object>".
-        passed = clause[match.end():]
+        passed = after
     else:
         # Drop an earlier predicate that shares the clause, unless it sits in a
         # relative clause describing the object ("increases that ... may incur").
@@ -2249,12 +2394,18 @@ def _pp_passes_through_increase(clause):
             r'\b(?:that|which)\b', passed[:predicates[0].start()], re.I,
         ):
             passed = re.split(r'\band\b', passed[predicates[-1].end():], flags=re.I)[-1]
+    passed = re.sub(r'^.*?\bagrees?\s+that\b', '', passed, flags=re.I | re.S)
+    passed = _PP_EXCLUDED_ITEM_RE.sub('', passed)
     if not _PP_COST_NOUN_RE.search(passed):
         return False
-    for item in re.split(r',|\b(?:and|or)\b', passed, flags=re.I):
+    for item in _PP_ITEM_SPLIT_RE.split(passed):
         item = _PP_WHOLE_OF_RE.sub('', item)
         head = _PP_MODIFIER_RE.split(item, maxsplit=1)[0]
         if _PP_SAVINGS_RE.search(head):
+            if len(head) < len(item):
+                # "rebates from increases and price changes": what follows may
+                # only describe the rebates, so it proves nothing.
+                return False
             continue
         if _PP_INCREASE_RE.search(head):
             return True
@@ -2266,15 +2417,14 @@ def _pp_passes_through_increase(clause):
 
 def _pp_recovery_limited(sentence):
     """True when a cap word limits, or may limit, the recovered amount."""
-    clauses = _pp_clauses(sentence)
     return any(
         _PP_LIMIT_RE.search(clause)
         and (
             index == 0
-            or not _PP_OWN_OBLIGATION_RE.search(clause)
+            or not _PP_METRIC_LIMIT_RE.search(clause)
             or _PP_LIMIT_ON_RECOVERY_RE.search(clause)
         )
-        for index, clause in enumerate(clauses)
+        for index, clause in enumerate(_pp_clauses(sentence))
     )
 
 
