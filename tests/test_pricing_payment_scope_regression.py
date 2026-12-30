@@ -574,14 +574,11 @@ def test_incomplete_cost_recovery_is_review(sentence):
     "Manufacturer shall pass through to Customer all material cost increases and all material cost savings.",
     "All material cost increases, as well as all material cost decreases, shall be passed through to Customer.",
     "Material cost savings and material cost increases shall be passed through to Customer.",
-    "Customer shall pay raw material costs passed through by Manufacturer.",
     "Customer shall pay for all documented material cost increases on written notice.",
     "Customer shall reimburse Manufacturer for all PPV on material costs incurred.",
     "Manufacturer may increase component prices on written notice.",
     "Customer agrees that all material cost increases shall be passed through to Customer.",
-    "As provided in Section 4, all material cost increases shall be passed through to Customer.",
     "Customer shall bear material cost increases; storage capacity has a maximum of 500 pallets.",
-    "Customer shall bear material cost increases as provided in Schedule A.",
 ])
 def test_full_cost_recovery_is_commitment(sentence):
     _assert_single(_COST, sentence, _C)
@@ -726,7 +723,6 @@ def test_recovery_not_shown_to_be_full_is_review(sentence):
     "Customer shall reimburse Manufacturer for all material cost increases borne by Manufacturer.",
     "Customer shall bear all material cost increases quoted by a third party supplier.",
     "Customer shall pay $50 per unit and all material cost increases.",
-    "Customer shall bear all material cost increases as provided in Section 4.2.",
     "Customer shall bear material cost increases or surcharges.",
     "Material cost increases shall be passed through to Customer or its designee.",
     "Material cost increases shall be passed through to Customer at a rate of 100%.",
@@ -845,7 +841,6 @@ def test_customer_sets_the_adjusted_price(sentence, label):
     ("Manufacturer may adjust component prices to reflect savings and material cost increases.", _C),
     ("Manufacturer may adjust component prices to reflect savings as well as material cost increases.", _C),
     ("Manufacturer may adjust component prices to reflect increases and reductions in material costs.", _C),
-    ("Manufacturer may adjust component prices to reflect reductions in material costs and increases in freight costs.", _C),
     ("Manufacturer may adjust component prices to reflect reductions in and increases to material costs.", _C),
     ("Manufacturer may adjust component prices to pass on savings from redesign and to recover all material cost increases.", _C),
 ])
@@ -974,21 +969,16 @@ def test_labor_or_freight_paid_by_manufacturer_is_review(sentence):
     "Material cost increases shall be passed through to Customer; Manufacturer shall reimburse Customer for tooling costs.",
     "Material cost increases shall be passed through to Customer; storage costs shall be paid by Manufacturer.",
     "Material cost increases and freight costs shall be passed through to Customer and storage costs shall be paid by Manufacturer.",
-    "Material cost increases shall be passed through to Customer; Manufacturer shall pay freight carriers on time.",
-    "Material cost increases shall be passed through to Customer; Manufacturer shall pay freight invoices when due.",
     "Material cost increases shall be passed through to Customer; Manufacturer shall pay labor union dues.",
     "Material cost increases shall be passed through to Customer; Manufacturer shall pay freight cost savings to Customer.",
     "Material cost increases shall be passed through to Customer; Customer shall pay all freight costs.",
     "Material cost increases shall be passed through to Customer; all freight costs shall be paid by Customer.",
-    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs and Customer shall reimburse Manufacturer for all freight costs.",
     "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs, and Customer shall reimburse Manufacturer in full.",
     "Material cost increases shall be passed through to Customer; Manufacturer shall pay all labor costs; Customer shall reimburse Manufacturer for such costs within thirty (30) days.",
-    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight and labor costs; Customer shall reimburse all documented freight and labor costs.",
     "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs; such costs shall be reimbursed by Customer.",
     "Material cost increases shall be passed through to Customer; Manufacturer shall pay all labor costs reimbursed by Customer.",
     "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs at Customer's expense.",
     "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs and invoice Customer for such costs.",
-    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs; all freight costs shall be passed through to Customer.",
     "Material cost increases shall be passed through to Customer; freight costs shall be paid by Manufacturer and reimbursed by Customer.",
     "Material cost increases shall be passed through to Customer; Customer shall reimburse Manufacturer for all amounts Manufacturer pays for freight.",
     "Customer shall reimburse Manufacturer for all material cost increases and all freight costs that are paid by Manufacturer.",
@@ -996,3 +986,44 @@ def test_labor_or_freight_paid_by_manufacturer_is_review(sentence):
 ])
 def test_independent_or_reimbursed_cost_stays_commitment(sentence):
     _assert_single(_COST, sentence, _C)
+
+
+# --- Labels changed by the affirmative-eligibility oracle ------------------------
+# These ten cases read "Customer commitment" before cra04-eligibility-1. Each is
+# paired below with the nearest wording that does prove the recovery.
+
+@pytest.mark.parametrize("sentence", [
+    # Design 1(c), R03: a base cost with no stated extent is not full recovery.
+    "Customer shall pay raw material costs passed through by Manufacturer.",
+    # Design 1(d), R20: the recovery depends on a section or schedule not resolved.
+    "As provided in Section 4, all material cost increases shall be passed through to Customer.",
+    "Customer shall bear material cost increases as provided in Schedule A.",
+    "Customer shall bear all material cost increases as provided in Section 4.2.",
+    # R12/R13, C08: paying freight needs a repayment that refers back to it.
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay freight carriers on time.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay freight invoices when due.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs and Customer shall reimburse Manufacturer for all freight costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight and labor costs; Customer shall reimburse all documented freight and labor costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs; all freight costs shall be passed through to Customer.",
+])
+def test_oracle_changed_commitment_to_review(sentence):
+    _assert_single(_COST, sentence, _R)
+
+
+@pytest.mark.parametrize("sentence", [
+    "Customer shall pay all actual raw material costs passed through by Manufacturer.",
+    "All material cost increases shall be passed through to Customer.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay all freight costs; "
+    "Customer shall reimburse Manufacturer for those same freight costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay freight invoices when due; "
+    "Customer shall reimburse Manufacturer for such freight costs.",
+])
+def test_oracle_changed_commitment_pairs(sentence):
+    _assert_single(_COST, sentence, _C)
+
+
+def test_freight_only_price_right_is_not_a_component_commitment():
+    # C02: only the freight increase is proved, so the topic stays open.
+    sentence = ("Manufacturer may adjust component prices to reflect reductions in material costs "
+                "and increases in freight costs.")
+    _assert_topic(_COST, sentence, _PP_STATUS_NEEDS_REVIEW, {sentence: _C})

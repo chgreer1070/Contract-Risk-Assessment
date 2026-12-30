@@ -1,0 +1,832 @@
+[
+ {
+  "id": "C01",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases.",
+  "expect": "C",
+  "scope": [
+   "component",
+   "material",
+   "labor",
+   "freight"
+  ],
+  "note": ""
+ },
+ {
+  "id": "C02",
+  "topic": "component_cost_change",
+  "text": "All actual freight costs shall be passed through in full to Customer.",
+  "expect": "C-partial",
+  "scope": [
+   "freight"
+  ],
+  "note": "freight only: quote committed, topic stays Needs review with ask"
+ },
+ {
+  "id": "C03",
+  "topic": "component_cost_change",
+  "text": "Customer shall pay all actual component and material costs incurred by Manufacturer.",
+  "expect": "C",
+  "scope": [
+   "component",
+   "material"
+  ],
+  "note": ""
+ },
+ {
+  "id": "C04",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall bear all storage costs.",
+  "expect": "C",
+  "scope": [
+   "component",
+   "material",
+   "labor",
+   "freight"
+  ],
+  "note": ""
+ },
+ {
+  "id": "C04-same-sentence",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases; Manufacturer shall bear all storage costs.",
+  "expect": "C",
+  "scope": [
+   "component",
+   "material",
+   "labor",
+   "freight"
+  ],
+  "note": ""
+ },
+ {
+  "id": "C05",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall pay all tooling costs.",
+  "expect": "C",
+  "scope": [
+   "component",
+   "material",
+   "labor",
+   "freight"
+  ],
+  "note": ""
+ },
+ {
+  "id": "C05-same-sentence",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases, and Manufacturer shall pay all tooling costs.",
+  "expect": "C",
+  "scope": [
+   "component",
+   "material",
+   "labor",
+   "freight"
+  ],
+  "note": ""
+ },
+ {
+  "id": "C06",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall finance inventory.",
+  "expect": "C",
+  "scope": [
+   "component",
+   "material",
+   "labor",
+   "freight"
+  ],
+  "note": ""
+ },
+ {
+  "id": "C06-same-sentence",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases; Manufacturer shall finance inventory.",
+  "expect": "C",
+  "scope": [
+   "component",
+   "material",
+   "labor",
+   "freight"
+  ],
+  "note": ""
+ },
+ {
+  "id": "C06-material-burden",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall finance inventory, including all material purchases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "C07",
+  "topic": "component_cost_change",
+  "text": "Prices shall be adjusted dollar-for-dollar upward and downward for all actual changes in component, material, labor and freight costs.",
+  "expect": "C",
+  "scope": [
+   "component",
+   "material",
+   "labor",
+   "freight"
+  ],
+  "note": ""
+ },
+ {
+  "id": "C08",
+  "topic": "component_cost_change",
+  "text": "Manufacturer shall initially pay freight invoices; Customer shall reimburse Manufacturer for 100% of those same actual freight costs.",
+  "expect": "C-partial",
+  "scope": [
+   "freight"
+  ],
+  "note": "freight only"
+ },
+ {
+  "id": "C08-beside-P",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall initially pay freight invoices; Customer shall reimburse Manufacturer for 100% of those same actual freight costs.",
+  "expect": "C",
+  "scope": [
+   "component",
+   "material",
+   "labor",
+   "freight"
+  ],
+  "note": ""
+ },
+ {
+  "id": "C09",
+  "topic": "tariffs_duties",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual tariff increases.",
+  "expect": "C",
+  "scope": [
+   "tariff"
+  ],
+  "note": ""
+ },
+ {
+  "id": "C10",
+  "topic": "payment_timing",
+  "text": "Customer shall pay undisputed invoices within 60 days of receipt.",
+  "expect": "E",
+  "scope": [],
+  "note": "DEVIATION: design says C; existing cases pin 60 days as exposure (playbook standard is 45 days)"
+ },
+ {
+  "id": "C11",
+  "topic": "payment_timing",
+  "text": "Customer shall pay all invoices within 60 days of receipt.",
+  "expect": "E",
+  "scope": [],
+  "note": "DEVIATION: as C10"
+ },
+ {
+  "id": "C10-45",
+  "topic": "payment_timing",
+  "text": "Customer shall pay undisputed invoices within forty-five (45) days of receipt.",
+  "expect": "C",
+  "scope": [],
+  "note": "same duty inside the 45-day standard"
+ },
+ {
+  "id": "C11-30",
+  "topic": "payment_timing",
+  "text": "Customer shall pay all invoices within thirty (30) days of receipt.",
+  "expect": "C",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "C12",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall bear all storage costs. Manufacturer shall pay all tooling costs. Manufacturer shall finance inventory.",
+  "expect": "C",
+  "scope": [
+   "component",
+   "material",
+   "labor",
+   "freight"
+  ],
+  "note": ""
+ },
+ {
+  "id": "C12-reverse",
+  "topic": "component_cost_change",
+  "text": "Manufacturer shall finance inventory. Manufacturer shall pay all tooling costs. Manufacturer shall bear all storage costs. Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases.",
+  "expect": "C",
+  "scope": [
+   "component",
+   "material",
+   "labor",
+   "freight"
+  ],
+  "note": ""
+ },
+ {
+  "id": "R01",
+  "topic": "component_cost_change",
+  "text": "Customer may reimburse Manufacturer for freight cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R01-literal",
+  "topic": "component_cost_change",
+  "text": "Customer may reimburse Manufacturer for freight increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R02",
+  "topic": "component_cost_change",
+  "text": "Manufacturer may request an adjustment for increased component costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R03",
+  "topic": "component_cost_change",
+  "text": "Freight costs are passed through.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R03-material",
+  "topic": "component_cost_change",
+  "text": "Material costs are passed through.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R04",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse 50% of labor costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R04-increases",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse 50% of labor cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R05",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases, subject to Customer approval.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R06",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases, subject to a $10,000 aggregate cap.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R07",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer only to the extent Manufacturer receives payment from the end customer.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R07-costs",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for material cost increases only to the extent Customer receives payment from the end customer.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R08",
+  "topic": "payment_timing",
+  "text": "Payment is due Net 60, provided Customer has received payment from its end customer.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R08-net30",
+  "topic": "payment_timing",
+  "text": "Payment is due net 30, provided Customer has received payment from its end customer.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R09",
+  "topic": "tariffs_duties",
+  "text": "Tariff savings shall be passed through to Customer.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R10",
+  "topic": "tariffs_duties",
+  "text": "Manufacturer shall bear 50% of tariffs; tariff changes are passed through.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R11",
+  "topic": "tariffs_duties",
+  "text": "Customer shall reimburse all actual tariffs, but Manufacturer shall absorb the first $5,000.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R14",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall pay all material costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R14-same-sentence",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases; Manufacturer shall pay all material costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R14-reverse",
+  "topic": "component_cost_change",
+  "text": "Manufacturer shall pay all material costs. Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R15",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall pay all component costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R15-same-sentence",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases; Manufacturer shall pay all component costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R15-reverse",
+  "topic": "component_cost_change",
+  "text": "Manufacturer shall pay all component costs. Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R16",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall pay all cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R16-same-sentence",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases; Manufacturer shall pay all cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R16-reverse",
+  "topic": "component_cost_change",
+  "text": "Manufacturer shall pay all cost increases. Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R17",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall pay all shipping costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R17-same-sentence",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases; Manufacturer shall pay all shipping costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R17-reverse",
+  "topic": "component_cost_change",
+  "text": "Manufacturer shall pay all shipping costs. Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R18",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall pay all production costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R18-same-sentence",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases; Manufacturer shall pay all production costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R18-reverse",
+  "topic": "component_cost_change",
+  "text": "Manufacturer shall pay all production costs. Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R19",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall pay all costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R19-same-sentence",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases; Manufacturer shall pay all costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R19-reverse",
+  "topic": "component_cost_change",
+  "text": "Manufacturer shall pay all costs. Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R20",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases, except as otherwise stated in Schedule X.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R20-separate",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Except as otherwise stated in Schedule X.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R21",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall bear all labor costs, except storage labor already separately reimbursed.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R22",
+  "topic": "component_cost_change",
+  "text": "Customer and Manufacturer shall equally share all component price increases and decreases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R23",
+  "topic": "tariffs_duties",
+  "text": "Customer will consider a tariff surcharge subject to mutual agreement.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R24",
+  "topic": "component_cost_change",
+  "text": "Manufacturer shall not be entitled to pass through freight costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R24-beside-P",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Manufacturer shall not be entitled to pass through freight costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R25",
+  "topic": "component_cost_change",
+  "text": "All price increases shall be passed through to Customer, excluding actual labor increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R26-eligible",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for eligible actual component, material, labor and freight cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R26-reasonable",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for reasonable actual component, material, labor and freight cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R26-up-to",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for up to actual component, material, labor and freight cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R27",
+  "topic": "component_cost_change",
+  "text": "Manufacturer shall pay Customer 100% of actual freight cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R28",
+  "topic": "payment_timing",
+  "text": "Customer shall pay Manufacturer within 60 days if Customer's customer pays.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R28-30",
+  "topic": "payment_timing",
+  "text": "Customer shall pay Manufacturer within thirty (30) days of receipt if Customer's customer pays.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R29",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Effective January 1, 2027, Amendment 1 supersedes freight recovery and limits it to 50%.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R30",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases. Notwithstanding any other clause, freight costs stay with Manufacturer.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R31-storage",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer's storage costs in full.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R31-tooling",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer's tooling costs in full.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R31-inventory",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer's inventory costs in full.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R32",
+  "topic": "payment_timing",
+  "text": "Customer shall pay within 60 days subject to discretionary acceptance.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R32-30",
+  "topic": "payment_timing",
+  "text": "Customer shall pay within thirty (30) days of receipt subject to discretionary acceptance.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R33",
+  "topic": "component_cost_change",
+  "text": "For purposes of this clause, costs means only storage. Customer shall reimburse all costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R33-beside-P",
+  "topic": "component_cost_change",
+  "text": "For purposes of this clause, costs means only storage. Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R34",
+  "topic": "component_cost_change",
+  "text": "Unless Customer approves otherwise, Manufacturer shall bear all freight costs. All actual freight costs shall be passed through in full to Customer.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R35-truncated",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual component, material, labor and freight cost increases, provided that",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R35-no-party",
+  "topic": "component_cost_change",
+  "text": "100% of actual material cost increases shall be reimbursed.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "R35-unparsed",
+  "topic": "component_cost_change",
+  "text": "Customer shall reimburse Manufacturer for 100% of actual material cost increases as the zorbing index directs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "GAP1",
+  "topic": "payment_timing",
+  "text": "Customer shall pay invoices within thirty (30) days of receipt of payment from its customer.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "GAP2",
+  "topic": "tariffs_duties",
+  "text": "All tariff savings shall be passed through to Customer.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "GAP3",
+  "topic": "tariffs_duties",
+  "text": "Customer shall bear 50% of tariffs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "GAP4-1",
+  "topic": "component_cost_change",
+  "text": "Material cost increases shall be passed through to Customer; Manufacturer shall incur all freight costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "GAP4-2",
+  "topic": "component_cost_change",
+  "text": "Material cost increases shall be passed through to Customer; Manufacturer shall pay all material costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "GAP4-3",
+  "topic": "component_cost_change",
+  "text": "Material cost increases shall be passed through to Customer; Manufacturer shall pay all component costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "GAP4-4",
+  "topic": "component_cost_change",
+  "text": "Material cost increases shall be passed through to Customer; Manufacturer shall pay all material cost increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "GAP4-5",
+  "topic": "component_cost_change",
+  "text": "Material cost increases shall be passed through to Customer; Manufacturer shall pay all increases.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "GAP4-6",
+  "topic": "component_cost_change",
+  "text": "Material cost increases shall be passed through to Customer; Manufacturer shall pay all shipping costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "GAP4-7",
+  "topic": "component_cost_change",
+  "text": "Material cost increases shall be passed through to Customer; Manufacturer shall pay all production costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "GAP4-8",
+  "topic": "component_cost_change",
+  "text": "Material cost increases shall be passed through to Customer; Manufacturer shall pay all costs.",
+  "expect": "R",
+  "scope": [],
+  "note": ""
+ },
+ {
+  "id": "CTL-storage",
+  "topic": "component_cost_change",
+  "text": "Material cost increases shall be passed through to Customer; Manufacturer shall pay all storage costs.",
+  "expect": "C",
+  "scope": [
+   "material"
+  ],
+  "note": ""
+ },
+ {
+  "id": "CTL-full",
+  "topic": "component_cost_change",
+  "text": "All documented material cost increases shall be passed through to Customer.",
+  "expect": "C",
+  "scope": [
+   "material"
+  ],
+  "note": ""
+ },
+ {
+  "id": "CTL-tariff",
+  "topic": "tariffs_duties",
+  "text": "All tariff increases shall be passed through to Customer.",
+  "expect": "C",
+  "scope": [
+   "tariff"
+  ],
+  "note": ""
+ }
+]

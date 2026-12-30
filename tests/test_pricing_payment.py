@@ -239,6 +239,11 @@ def test_ac1_every_payment_exposure_phrase(phrase):
 @pytest.mark.parametrize('phrase', list(_PP_PROTECTION_PHRASES['component_cost_change']))
 def test_ac2_every_component_cost_protection_phrase(phrase):
     sentence = f'{phrase} documented component price increases.'
+    if phrase.endswith('through to Customer'):
+        # A pass-through with no subject has no party bound to it (design R35).
+        assert _label_pricing_sentence(sentence, 'component_cost_change') == 'Needs review'
+        verb = 'shall be ' if phrase.startswith('passed') else ''
+        sentence = f'Documented component price increases {verb}{phrase}.'
     assert _pp_has_protection(sentence, 'component_cost_change')
     assert _label_pricing_sentence(sentence, 'component_cost_change') == (
         'Customer commitment'
@@ -248,6 +253,10 @@ def test_ac2_every_component_cost_protection_phrase(phrase):
 @pytest.mark.parametrize('phrase', list(_PP_PROTECTION_PHRASES['tariffs_duties']))
 def test_ac2_every_tariff_protection_phrase(phrase):
     sentence = f'{phrase} all tariffs after the quote.'
+    if phrase.endswith('through to Customer'):
+        assert _label_pricing_sentence(sentence, 'tariffs_duties') == 'Needs review'
+        verb = 'shall be ' if phrase.startswith('passed') else ''
+        sentence = f'All tariffs after the quote {verb}{phrase}.'
     assert _pp_has_protection(sentence, 'tariffs_duties')
     assert _label_pricing_sentence(sentence, 'tariffs_duties') == (
         'Customer commitment'

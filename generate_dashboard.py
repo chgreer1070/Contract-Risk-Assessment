@@ -2231,7 +2231,7 @@ _PP_NEUTRAL_COST_WORDS = frozenset(
     'all any the a an of for and or to by in such its full amount manufacturer supplier seller '
     'contractor cost costs charge charges surcharge surcharges fee fees expense expenses actual '
     'actually documented reasonable applicable related that which is are paid incurred invoiced '
-    'within days day receipt invoice upon monthly labor labour freight'.split()
+    'within days day receipt invoice upon monthly labor labour freight those these same'.split()
 )
 # "The parties shall share increases", "increases shall be split equally".
 _PP_COST_SHARED_RE = re.compile(
@@ -2905,29 +2905,759 @@ def _pp_commitment_clean(sentence):
     )
 
 
+# --- Affirmative eligibility (positive proof of a commitment) -----------------
+#
+# A pricing, tariff or payment sentence reads "Customer commitment" only when this
+# section can parse it into a binding duty, an eligible scope and a recovery that is
+# not partial, and nothing else in the supplied text competes with it. The grammar
+# is closed: a word it does not know leaves the sentence at Needs review. The phrase
+# screens above can still veto a commitment; they can no longer create one.
+
+_PP_ELIGIBILITY_RULE = 'cra04-eligibility-1'
+# "Material cost increases shall be passed through to Customer" names the whole class
+# without "all" or "100%". The playbook asks are written the same way, so it counts,
+# and the panel says the extent is unstated. False requires an express extent.
+_PP_ACCEPT_UNSTATED_EXTENT = True
+
+_PP_REASONS = {
+    'NO_BINDING_DUTY': 'no binding customer duty to pay the full cost was found',
+    'WRONG_DIRECTION': 'the payment runs from Manufacturer, not from Customer',
+    'SCOPE_UNKNOWN': 'the costs covered are not clear',
+    'SAVINGS_ONLY': 'only savings are covered, not increases',
+    'EXTENT_UNKNOWN': 'full recovery of actual cost is not stated',
+    'EXTENT_PARTIAL': 'recovery is partial, shared, capped or controlled by Customer',
+    'CONTINGENT': 'payment or recovery depends on a condition',
+    'COMPETING_ALLOCATION': 'Manufacturer also carries a cost in the same scope',
+    'UNRESOLVED_OVERLAP': 'another term touches the same costs and its effect is not clear',
+    'UNRESOLVED_REFERENCE': 'the term depends on a section or schedule that was not resolved',
+    'UNRESOLVED_PRECEDENCE': 'another term may override this one',
+    'PARSE_INCOMPLETE': 'part of the wording could not be read with certainty',
+    'SCOPE_INCOMPLETE': 'component and material costs are not covered',
+}
+_PP_ALL_COSTS = ('component', 'material', 'labor', 'freight')
+_PP_CATEGORY = {
+    'component': 'component', 'components': 'component', 'material': 'material',
+    'materials': 'material', 'labor': 'labor', 'labour': 'labor', 'freight': 'freight',
+    'shipping': 'freight',
+}
+_PP_TARIFF_WORDS = frozenset(
+    'tariff tariffs duty duties customs tax taxes import trade remedy remedies'.split())
+_PP_OTHER_SCOPE_WORDS = frozenset('storage warehouse warehousing inventory tooling'.split())
+_PP_COST_NOUNS = frozenset('cost costs charge charges expense expenses fee fees'.split())
+_PP_PRICE_NOUNS = frozenset('price prices pricing'.split())
+_PP_CHANGE_WORDS = frozenset(
+    'increase increases change changes increased additional incremental higher surcharge '
+    'surcharges ppv'.split())
+_PP_SAVING_WORDS = frozenset(
+    'saving savings decrease decreases reduction reductions rebate rebates credit credits '
+    'discount discounts refund refunds'.split())
+_PP_WHOLE_WORDS = frozenset('all any each every 100% both'.split())
+_PP_PLAIN_WORDS = frozenset(
+    'the a an of in to for on and or as well together along with plus actual actually '
+    'documented incurred such those these same its applicable raw upward downward '
+    'manufacturer\'s'.split())
+_PP_OBJECT_WORDS = (
+    frozenset(_PP_CATEGORY) | _PP_TARIFF_WORDS | _PP_OTHER_SCOPE_WORDS | _PP_COST_NOUNS
+    | _PP_PRICE_NOUNS | _PP_CHANGE_WORDS | _PP_SAVING_WORDS | _PP_WHOLE_WORDS | _PP_PLAIN_WORDS
+)
+_PP_WHOLE = r'(?:100(?:\.0+)?\s*(?:%|per\s?cent)|(?:one\s+)?hundred\s+per\s?cent(?:\s*\(100\s*%\))?)'
+# Wording that states the whole cost is recovered.
+_PP_FULL_TAIL_RE = re.compile(
+    rf'\bat\s+(?:a\s+rate\s+(?:of|equal\s+to)\s+)?{_PP_WHOLE}'
+    r'(?:\s+of\s+(?:the\s+)?(?:actual\s+)?increases?)?|'
+    rf'\bon\s+an?\s+(?:{_PP_WHOLE}|1\s*:\s*1|one-to-one|dollar[\s-]for[\s-]dollar)\s+basis|'
+    r'\bdollar[\s-]for[\s-]dollar\b|\bin\s+full\b|\bat\s+(?:actual\s+)?cost\b',
+)
+# Wording that adds timing, mechanics or an exact covered period, and no limit.
+_PP_NEUTRAL_TAIL_RE = re.compile(
+    r',?\s*\b(?:'
+    r'(?:up)?on\s+(?:prior\s+)?(?:written\s+)?notice|after\s+(?:prior\s+)?(?:written\s+)?notice|'
+    r'within\s+(?:[a-z-]+\s+)?\(?\d+\)?\s+(?:business\s+|calendar\s+)?days'
+    r'(?:\s+(?:of|after|from)\s+(?:receipt\s+of\s+)?(?:the\s+|an?\s+)?(?:written\s+)?'
+    r'(?:invoice(?:\s+date)?|notice|receipt))?|'
+    r'effective\s+the\s+first\s+day\s+of\s+each\s+(?:month|quarter|year)|'
+    r'(?:each|every)\s+(?:month|quarter|year)|at\s+any\s+time|when\s+(?:assessed|invoiced|incurred)|'
+    r'(?:during|over)\s+the\s+(?:first\s+\w+\s+(?:months?|years?)(?:\s+of\s+the\s+term)?|term)|'
+    r'on\s+or\s+after\s+\d{1,2}/\d{1,2}/\d{4}|(?:imposed\s+)?after\s+the\s+quote(?:\s+date)?|'
+    r'above\s+the\s+quoted\s+(?:cost|price)|'
+    r'(?:(?:that|which)\s+(?:is|are)\s+)?(?:incurred|paid|borne|passed\s+through)\s+by\s+'
+    r'manufacturer(?:\s+or\s+its\s+suppliers)?|'
+    r'(?:that|which)\s+manufacturer\s+(?:may\s+|actually\s+)?incurs?|passed\s+through\s+to\s+customer|'
+    r'quoted\s+by\s+a\s+third\s+party\s+manufacturer|'
+    r'(?:or\s+at\s+manufacturer\'s\s+election\s+to|or)\s+its\s+designee|'
+    r'at\s+manufacturer\'s\s+election|for\s+part\s+numbers\s+in\s+schedule\s+\w+|'
+    r'notified\s+by\s+\d{1,2}:\d{2}\s+on\s+any\s+business\s+day|for\s+\d+:\d+\s+solder|'
+    r'on\s+a\s+\d+-\d+\s+day\s+cycle'
+    r')(?![\w%]),?',
+)
+_PP_CAUSE_RE = re.compile(
+    r'\bresulting\s+from\s+((?:(?:raw|and|component|material|labou?r|freight)\s+)+)'
+    r'costs?\s+(?:changes?|increases?)\b',
+)
+_PP_REFERENCE_RE = re.compile(r'\b(?:section|schedule|exhibit|annex|appendix|article)\b')
+_PP_DUTY = r'(?:shall|will|must)'
+_PP_CUSTOMER_PAYS_RE = re.compile(
+    rf'^customer\s+{_PP_DUTY}\s+(?:promptly\s+|fully\s+)?(?:bear|pay|reimburse)\b\s*'
+    r'(?:manufacturer\b)?(?P<object>.*)$',
+)
+_PP_PASSED_RES = (
+    re.compile(
+        r'^manufacturer\s+(?:shall|will|must|may)\s+pass\s+through\s+(?P<full>in\s+full\s+)?'
+        r'to\s+customer\s+(?P<object>.+)$',
+    ),
+    re.compile(
+        r'^manufacturer\s+(?:shall|will|must|may)\s+pass\s+through\s+(?P<object>.+?)\s+'
+        r'(?P<full>in\s+full\s+)?to\s+customer\b(?P<tail>.*)$',
+    ),
+    re.compile(
+        rf'^(?P<object>.+?)\s+(?:(?:{_PP_DUTY}\s+be|is|are)\s+(?:fully\s+)?passed|pass|passes)\s+'
+        r'through\s+(?P<full>in\s+full\s+)?to\s+customer\b(?P<tail>.*)$',
+    ),
+    re.compile(
+        rf'^(?P<object>.+?)\s+{_PP_DUTY}\s+be\s+(?:fully\s+)?(?:borne|paid|reimbursed)\s+'
+        r'(?P<full>in\s+full\s+)?by\s+customer\b(?P<tail>.*)$',
+    ),
+)
+_PP_MAY_ADJUST_RE = re.compile(r'^manufacturer\s+may\s+(?:adjust|increase)\s+(?P<object>.+)$')
+_PP_PURPOSE_RE = re.compile(r'\b(?:to\s+(?:recover|reflect|pass\s+(?:through|on))|for)\b')
+_PP_INDEXED_PRICE_RE = re.compile(
+    rf'^(?P<price>(?:[\w,]+\s+)*prices?)\s+{_PP_DUTY}\s+be\s+adjusted\s+(?P<how>.*?)\bfor\s+'
+    r'(?P<object>.+)$',
+)
+
+# Another clause overlaps the topic when it names a covered cost, or costs generally.
+_PP_SCOPE_NOUN = (
+    r'(?:costs?|charges?|expenses?|fees?|surcharges?|invoices?|bills?|carriers?|purchases?|'
+    r'prices?|pricing|increases?|recovery|reimbursement|pass[\s-]through)'
+)
+_PP_OTHER_COST_RE = re.compile(
+    r'\b(?:storage|warehous(?:e|ing)|inventory|tooling)(?:\s+and\s+(?:storage|warehous(?:e|ing)|'
+    r'inventory|tooling))*\s+(?:costs?|charges?|expenses?|fees?)\b(?:\s+(?:for|of|on)\s+'
+    r'(?:(?!\band\b|\bor\b|\bplus\b)[^,;])+)?|'
+    r'\b(?:costs?|charges?|expenses?|fees?)\s+(?:of|for)\s+(?:storage|warehous(?:e|ing)|inventory|'
+    r'tooling)\b|\blabor\s+union\s+dues\b',
+)
+_PP_SAVING_PHRASE_RE = re.compile(
+    r'\b(?:(?:component|material|labou?r|freight|raw|costs?|prices?|tariffs?|duty)\s+)*'
+    r'(?:savings?|rebates?|refunds?)\b',
+)
+_PP_COST_OVERLAP_RE = re.compile(
+    r'\b(?:component|components|materials?|labou?r|freight|shipping|transport(?:ation)?|'
+    r'logistics|production|manufacturing|assembly|conversion|procurement)\b'
+    rf'(?:\s*,?\s*(?:and\s+|or\s+)?[\w-]+){{0,3}}?\s+{_PP_SCOPE_NOUN}\b|'
+    r'\btransport(?:ation)?\s+is\b|'
+    r'\b(?:labou?r|freight|shipping)\b(?!\s+(?:union|hours?|carriers?|law|laws|terms?|forwarders?|'
+    r'schedule|instructions?|address|documents?|dates?|marks?)\b)|'
+    r'\b(?:costs?|charges?|expenses?)\s+(?:of|for)\s+(?:the\s+|all\s+|any\s+)?'
+    r'(?:components?|(?:raw\s+)?materials?|labou?r|freight|shipping|production)\b|'
+    r'\b(?:all|any|the|such|those|these|other|its|remaining|actual|related|associated|additional)\s+'
+    r'(?:costs?|expenses?)\b(?!\s+of\s+(?:storage|tooling|inventory))|^costs?\b|'
+    r'\b(?:costs?|expenses?)\s+of\s+(?:any|every|whatever)\b|'
+    r'\b(?:cost|price)\s+(?:increases?|changes?)\b|\b(?:all|any|such|the|those|these)\s+increases?\b',
+)
+_PP_TARIFF_OVERLAP_RE = re.compile(
+    r'\b(?:tariffs?|duties|customs|import\s+(?:tax(?:es)?|costs?|charges?)|trade\s+remed(?:y|ies))\b|'
+    r'\b(?:all|any|such|those|these|other)\s+(?:costs?|charges?|expenses?|taxes|increases?)\b'
+    r'(?!\s+of\s+(?:storage|tooling|inventory))',
+)
+_PP_PRONOUN_RE = re.compile(
+    r'\b(?:it|them|this|these|those|such|remainder|balance|rest|difference|shortfall)\b',
+)
+_PP_FINITE_RE = re.compile(
+    r'\b(?:shall|will|must|may|can|is|are|has|have|had|pays?|bears?|absorbs?|applies|apply|'
+    r'includ\w+|exclud\w+|requires?|needs?|sits?|stays?|remains?|rests?|falls?|covers?|assumes?|'
+    r'retains?|waives?|agrees?|accepts?|guarantees?)\b',
+)
+_PP_ACTOR = r'(?:manufacturer|customer|the\s+parties|(?:either|each)\s+party)'
+# Duties that do not decide who carries a cost.
+_PP_NEUTRAL_DUTY_RE = re.compile(
+    rf'^{_PP_ACTOR}\s+(?:shall|will|must|may)\s+(?:\w+ly\s+)?(?:'
+    r'notify|document|report|file|calculate|track|review|monitor|estimate|quote|itemi[sz]e|'
+    r'substantiate|minimi[sz]e|mitigate|perform|adjust|'
+    r'(?:provide|furnish|supply)\s+(?:(?:all|any|the|necessary|required)\s+)*labou?r\b(?!\s+'
+    r'(?:and\s+\w+\s+)?(?:costs?|charges?|expenses?|fees?))|'
+    r'(?:invoice|bill|charge)\s+customer|recover\b(?=.*\bfrom\s+customer\b)|'
+    r'(?:give|provide|submit|deliver|send|keep|maintain|retain)\s+(?:\w+\s+){0,4}?'
+    r'(?:notices?|evidence|documentation|reports?|records?|details?|estimates?))\b'
+    r'(?P<rest>.*)$',
+)
+_PP_NOT_CARRIED_RE = re.compile(
+    r'^manufacturer\s+(?:shall|will|must|is)\s+not\s+(?:be\s+)?'
+    r'(?:bear|pay|absorb|incur|fund|liable\s+for|responsible\s+for|required\s+to\s+(?:bear|pay))\b',
+)
+_PP_BURDEN_RE = re.compile(
+    r'\bmanufacturer\s+(?:shall|will|must|may|is|agrees|pays|bears|absorbs|funds|covers)\b|'
+    r'\bby\s+manufacturer\b|\bmanufacturer\'s\s+(?:\w+\s+)?(?:cost|expense|account|responsibility)\b|'
+    r'\b(?:with|of)\s+manufacturer\b',
+)
+# "Bear", "absorb" and "credit" say who ends up with the cost, so a separate
+# reimbursement contradicts them. Other payments can be an advance.
+_PP_FINAL_BURDEN_RE = re.compile(r'\b(?:bears?|borne|absorb\w*|credit\w*)\b')
+_PP_REPAID_RE = re.compile(
+    r'\b(?:costs?|charges?|expenses?|freight|labou?r|manufacturer)\s+(?:and\s+)?'
+    r'(?:(?:that|which|is|are|shall|be|to)\s+)*(?:reimbursed\s+(?:in\s+full\s+)?by\s+customer|'
+    r'at\s+customer\'s\s+(?:sole\s+)?(?:cost|expense)|for\s+customer\'s\s+account)$|'
+    r'\band\s+(?:shall\s+|may\s+)?(?:invoice|bill|charge)\s+customer\s+for\s+'
+    r'(?:such|those|these|the\s+same)(?:\s+(?:costs?|charges?|expenses?))?$',
+)
+_PP_LINKED_REPAYMENT_RE = re.compile(
+    rf'^customer\s+{_PP_DUTY}\s+(?:promptly\s+|fully\s+)?reimburse\b(?:\s+manufacturer\b)?'
+    r'(?P<object>.*)$|'
+    rf'^(?P<subject>(?:such|those|these)\b.*?)\s+{_PP_DUTY}\s+be\s+reimbursed\s+(?:in\s+full\s+)?'
+    r'by\s+customer\b.*$',
+)
+_PP_DEFINITION_RE = re.compile(
+    r'\bcosts?\b[^.;]{0,40}?\b(?:means?|refers?\s+to|(?:is|are)\s+defined|includes?\s+only|excludes?)\b')
+_PP_OVERRIDE_RE = re.compile(
+    r'\b(?:amend(?:s|ed|ment)?|supersed\w+|notwithstanding|in\s+lieu\s+of|prevails?)\b')
+_PP_QUALIFIER_START_RE = re.compile(
+    r'^(?:except|unless|subject\s+to|provided|to\s+the\s+extent|save|other\s+than)\b')
+
+# A later sentence that limits the recovery without naming the cost again.
+_PP_RECOVERY_REFERENCE_RE = re.compile(
+    r'\breimburs\w*|\bcost\s+recovery\b|\bpass(?:ed)?\s+through\b|\b(?:the\s+)?foregoing\b|'
+    r'\b(?:this|such|that)\s+(?:obligation|adjustment|amount|recovery|right|section|clause)\b|'
+    r'\bcustomer\'s\s+(?:obligations?|liability|share|contribution)\b')
+_PP_RESTRICTS_RE = re.compile(
+    r'\b(?:limited|cap(?:s|ped)?|maximum|exceed\w*|not|no|only|unless|if|except|excluding|subject|until|'
+    r'reject\w*|refuse|decline|approv\w+|consent|discretion|reduce[ds]?|waive[ds]?|expires?|ends?)\b')
+# "Manufacturer shall reimburse Customer for the same."
+_PP_PAID_BACK_RE = re.compile(
+    r'^manufacturer\s+(?:shall|will|must)\s+(?:reimburse|refund|repay|credit)\b.*'
+    r'\b(?:such|those|these|same|them|it)\b')
+# "Such duty lapses after one year", straight after the promise it refers to.
+_PP_REFERS_BACK_RE = re.compile(
+    r'^(?:such|this|that|these|those|it|the\s+(?:foregoing|above|same))\b(?!\s+agreement\b)')
+# "at its cost" on a repair or similar duty, unless the duty moves or makes goods.
+_PP_OWN_COST_RE = re.compile(r'\bat\s+its\s+(?:own\s+|sole\s+)?(?:costs?|expense)\b')
+_PP_MOVES_GOODS_RE = re.compile(
+    r'\b(?:ship\w*|deliver\w*|transport\w*|freight|labou?r|materials?|components?)\b')
+
+# Context is read the same way as the recovery itself: a sentence about money must be
+# recognized as harmless. One that is not recognized withholds the commitment.
+_PP_ECONOMIC_RE = re.compile(
+    r'\b(?:pay|pays|paid|payable|payments?|pric(?:e|es|ed|ing)|costs?|expenses?|charges?|charged|fees?|'
+    r'surcharges?|fund\w*|financ(?:e|es|ed|ing)|reimburs\w*|increases?|lev(?:y|ies)|wages?|overtime|'
+    r'salar\w+|spend\w*|budget\w*|underwrit\w*|recourse|volatility|inflation|payroll|overruns?|'
+    r'bills?\s+of\s+materials?|carrier\s+invoices?|manufacturer\'s\s+(?:sole\s+|own\s+)?risk)\b|'
+    r'\b(?:section|clause|paragraph)\s+[\d.]+\s+(?:\w+\s+){0,2}?(?:not|only|deleted|waived|void)\b')
+_PP_MONEY_ITEM_RE = re.compile(
+    r'\b(?:pric(?:e|es|ing)|costs?|expenses?|charges|fees?|surcharges?|increases?|lev(?:y|ies)|wages?|'
+    r'overtime|salar\w+|payroll|budget\w*|overruns?|invoices?|bills?)\b')
+_PP_INVOICE_DUTY_RE = re.compile(
+    rf'^customer\s+{_PP_DUTY}\s+(?:\w+ly\s+)?(?:pay|remit|settle)\s+(?:\w+\s+){{0,3}}?invoices?\b')
+# Subjects outside component, material, labor, freight and tariff recovery.
+_PP_UNRELATED_SUBJECT_RE = re.compile(
+    r'\b(?:its|their)\s+own\s+(?:\w+\s+)?(?:costs?|expenses?|fees?|taxes|income)\b|'
+    r'\b(?:attorneys?\'?|legal|court|litigation|arbitration|audit|travel|insurance|insure\w*|premiums?|'
+    r'indemn\w+|damages|warrant(?:y|ies)|defective|nonconforming|returned|recalls?|rework|repairs?|'
+    r'terminat\w+|cancell?ation|confidential\w*|interest|income|royalt(?:y|ies)|licen[sc]es?|'
+    r'engineering|nre|labor\s+union\s+dues|resale|retail|qualification|certification|free\s+of\s+charge)\b'
+    r'\'?(?:\s+(?:costs?|expenses?|charges?|fees?|pric(?:es?|ing)|taxes)(?:\s+and\s+(?:costs|expenses|fees)\b)?)?')
+_PP_PRICE_POINTER_RE = re.compile(
+    r'^(?:the\s+)?(?:\w+\s+){0,2}pric(?:es?|ing)\s+(?:for\s+(?:the\s+)?products\s+)?(?:is|are|shall\s+be)\s+'
+    r'(?:set\s+(?:out|forth)|listed|stated|shown|specified|quoted)\s+in\s+(?:us\s+dollars|usd|'
+    r'(?:the\s+)?(?:applicable\s+)?(?:schedule|exhibit|statement|quote|quotation|purchase)\b[\w\s]*)$')
+_PP_PAYMENT_MECHANICS_RE = re.compile(
+    r'^(?:(?:all\s+|late\s+|undisputed\s+)?(?:payments?|invoices?|amounts?)|payment\s+terms|'
+    r'manufacturer\s+(?:shall|will|may)\s+(?:issue|submit|send)\s+(?:\w+\s+){0,2}invoices?|'
+    r'manufacturer\s+may\s+suspend)\b')
+_PP_CUSTOMER_OWES_RE = re.compile(
+    rf'^customer\s+(?:{_PP_DUTY}\s+(?:promptly\s+)?(?:pay|bear|reimburse|remit)|pays)\b')
+
+# Payment: a second payer, or an event other than an invoice, delivery or date.
+_PP_DOWNSTREAM_RE = re.compile(
+    r'\bend[\s-](?:customers?|users?|clients?)\b|\b(?:its|customer\'s)\s+(?:own\s+)?'
+    r'(?:customers?|clients?|buyers?)\b|\bdownstream\b|\bpay[\s-](?:if|when)[\s-]paid\b|'
+    r'\b(?:contingent|conditional|conditioned|dependent)\s+(?:up)?on\b',
+)
+_PP_PAYMENT_CONDITION_RE = re.compile(
+    r'\b(?:receipt\s+of|receiv\w+)\s+(?:\w+(?:\'s)?\s+){0,3}?(?:payments?|funds?|proceeds)\b|'
+    r'\bpaid\s+by\b|\b(?:provided|once|until|unless|if(?!\s+any$)|to\s+the\s+extent|as\s+and\s+when|'
+    r'so\s+long\s+as|acceptance|approv\w+|satisf\w+|discretion\w*)\b',
+)
+_PP_SUPPLIER_PAYER_RE = re.compile(
+    r'\bmanufacturer\s+(?:shall|will|must|may|agrees\s+to)\s+(?:\w+ly\s+)?(?:pay|remit|make)\b|'
+    r'\b(?:paid|payable|due|made)\s+by\s+manufacturer\b',
+)
+_PP_PAYMENT_WORDS = frozenset(
+    'customer manufacturer manufacturer\'s customer\'s shall will must has have agrees to pay pays '
+    'paid payable payment payments be is are made make due falls remit settle invoice invoices '
+    'invoiced undisputed disputed dispute correct valid proper each all any every the a an of on '
+    'from after following in at and or not whether by under its this agreement receipt date dates '
+    'net terms term period days day calendar business within upon shipment delivery advance full '
+    'promptly amounts amount sums sum fees balance charges products goods state interest late '
+    'accrues accrue applies apply overdue balances require requires for new programs rate per month annum year review material cost savings passed through wire '
+    'transfer electronic one two ten fifteen twenty thirty forty five forty-five'.split())
+
+
+def _pp_plain(text):
+    """Lower-case ``text`` with one name for each party and no end punctuation."""
+    text = _normalize_ws(_normalize_apostrophes(text)).lower()
+    text = re.sub(r'\b(?:the\s+)?(?:customer|buyer|purchaser)\b', 'customer', text)
+    text = re.sub(r'\b(?:the\s+)?(?:manufacturer|supplier|seller|contractor)\b', 'manufacturer', text)
+    text = re.sub(r'\bpass(ed)?-through\b', r'pass\1 through', text)
+    text = re.sub(_PP_WHOLE, '100%', text)
+    return re.sub(r'^customer\s+agrees\s+that\s+', '', text.strip(' .,;:'))
+
+
+def _pp_statements(sentence):
+    """Statements in ``sentence``, each with the index of its CRA-04 clause.
+
+    Goes one step past ``_pp_clauses``: "X shall be passed through and Y shall be
+    paid" is two statements. A joined list or a relative clause stays whole.
+    """
+    out = []
+    for index, clause in enumerate(_pp_clauses(sentence)):
+        text = _pp_plain(clause)
+        start = 0
+        for match in re.finditer(r'\s+(?:and|but)\s+', text):
+            left, right = text[start:match.start()], text[match.end():]
+            subject = re.match(
+                r'(?:(?!\b(?:and|but|that|which)\b)[^,;])+?\s(?:shall|will|must|may|is|are)\b', right)
+            if subject and re.search(r'\b(?:shall|will|must|may|is|are)\b', left):
+                out.append((index, left.strip(' ,')))
+                start = match.end()
+        if text[start:]:
+            out.append((index, text[start:]))
+    return out
+
+
+def _pp_read_object(text, topic_id, full=False):
+    """Read what is recovered as ``(evidence, '')``, or ``(None, reason)``.
+
+    Every word must belong to the closed vocabulary once known mechanics are taken
+    out, so an unfamiliar qualifier is never dropped silently.
+    """
+    text = ' ' + text.strip()
+    savings = any(word in _PP_SAVING_WORDS for word in re.findall(r'[a-z]+', text))
+    if not savings:
+        text = _PP_CAUSE_RE.sub(r'\1', text)
+    text = re.sub(r'\ball\s+amounts\s+manufacturer\s+pays\s+for\b', 'all actual costs', text)
+    text = re.sub(
+        r'(?:\$[\d,.]+\s+per\s+unit|\b\d[\d,]*\s+pounds\s+of\s+raw\s+materials?)\s+and\s+(?=all\b)',
+        '', text)
+    text = re.sub(r'\bthe\s+(?:full|entire|total)\s+amount\s+of\b', '100%', text)
+    text, count = _PP_FULL_TAIL_RE.subn(' ', text)
+    full = full or bool(count)
+    text = _PP_NEUTRAL_TAIL_RE.sub(' ', text)
+    words = re.findall(r'[^\s,]+', text)
+    unknown = [word for word in words if word not in _PP_OBJECT_WORDS]
+    if unknown:
+        if _PP_REFERENCE_RE.search(text):
+            return None, 'UNRESOLVED_REFERENCE'
+        if _PP_SHARE_RE.search(text) or _PP_PARTIAL_RECOVERY_RE.search(text) or 'up' in unknown:
+            return None, 'EXTENT_PARTIAL'
+        return None, 'PARSE_INCOMPLETE'
+
+    whole = full or any(word in _PP_WHOLE_WORDS for word in words)
+    stated = full or '100%' in words or bool({'actual', 'documented', 'incurred'} & set(words))
+    items = [set(re.findall(r'[^\s,]+', item)) for item in _PP_ITEM_SPLIT_RE.split(text)]
+    owed = [item for item in items if item and not item & _PP_SAVING_WORDS]
+    subject = set().union(*owed) if owed else set()
+    if savings and not subject & _PP_CHANGE_WORDS:
+        return None, 'SAVINGS_ONLY'
+    changes = bool(subject & _PP_CHANGE_WORDS)
+    if topic_id == 'tariffs_duties':
+        if not any(item & _PP_TARIFF_WORDS for item in owed):
+            return None, 'SCOPE_UNKNOWN'
+        scope = ['tariff']
+    else:
+        named = [item for item in owed if not item & (_PP_TARIFF_WORDS | _PP_OTHER_SCOPE_WORDS)]
+        if changes:
+            # "material cost increases and freight costs": the second is a whole
+            # cost, not an increase, and is covered only when its extent is stated.
+            named = [
+                item for item in named
+                if item & _PP_CHANGE_WORDS or not item & (_PP_COST_NOUNS | _PP_PRICE_NOUNS)
+                or full or item & _PP_WHOLE_WORDS
+            ]
+            if not any(item & _PP_CHANGE_WORDS for item in named):
+                return None, 'SCOPE_UNKNOWN'
+        elif not subject & _PP_COST_NOUNS:
+            return None, 'SCOPE_UNKNOWN'
+        elif not (whole and stated):
+            return None, 'EXTENT_UNKNOWN'
+        found = {_PP_CATEGORY[word] for item in named for word in item if word in _PP_CATEGORY}
+        if not found and len(named) < len([item for item in items if item]):
+            # "increases and decreases in material costs"
+            found = {
+                _PP_CATEGORY[word] for item in items for word in item
+                if word in _PP_CATEGORY and not item & (_PP_TARIFF_WORDS | _PP_OTHER_SCOPE_WORDS)
+            }
+        if not found:
+            if not subject & (_PP_COST_NOUNS | _PP_PRICE_NOUNS) or subject & (
+                _PP_TARIFF_WORDS | _PP_OTHER_SCOPE_WORDS
+            ):
+                return None, 'SCOPE_UNKNOWN'
+            found = set(_PP_ALL_COSTS)
+        scope = [name for name in _PP_ALL_COSTS if name in found]
+    if not whole and not _PP_ACCEPT_UNSTATED_EXTENT:
+        return None, 'EXTENT_UNKNOWN'
+    return {
+        'scope': scope,
+        'basis': 'increases' if changes else 'actual costs',
+        'extent': 'full' if whole else 'unstated',
+    }, ''
+
+
+def _pp_read_price_right(text, topic_id):
+    """Read "Manufacturer may adjust <prices> [to recover <costs>]"."""
+    if topic_id != 'component_cost_change':
+        return None, 'NO_BINDING_DUTY'
+    text = _PP_NEUTRAL_TAIL_RE.sub(' ', ' ' + text)
+    price, *purposes = _PP_PURPOSE_RE.split(text)
+    words = re.findall(r'[^\s,]+', price)
+    if any(word not in _PP_OBJECT_WORDS for word in words):
+        partial = _PP_SHARE_RE.search(price) or _PP_PARTIAL_RECOVERY_RE.search(price)
+        return None, 'EXTENT_PARTIAL' if partial else 'PARSE_INCOMPLETE'
+    if not set(words) & (_PP_PRICE_NOUNS | _PP_COST_NOUNS):
+        return None, 'SCOPE_UNKNOWN'
+    found = {_PP_CATEGORY[word] for word in words if word in _PP_CATEGORY}
+    evidence = {
+        'scope': [name for name in _PP_ALL_COSTS if name in found] or list(_PP_ALL_COSTS),
+        'basis': 'increases', 'extent': 'unstated',
+    }
+    read = []
+    for purpose in purposes:
+        if _PP_SAVINGS_RE.search(purpose) and not _PP_INCREASE_RE.search(purpose):
+            continue
+        result, reason = _pp_read_object(re.sub(r'\s+and\s*$', '', purpose), topic_id)
+        if result is None:
+            return None, reason
+        read.append(result)
+    if purposes and not read:
+        return None, 'SAVINGS_ONLY'
+    if read:
+        covered = {name for result in read for name in result['scope']}
+        evidence['scope'] = [name for name in _PP_ALL_COSTS if name in covered]
+        if all(result['extent'] == 'full' for result in read):
+            evidence['extent'] = 'full'
+    if evidence['extent'] != 'full' and not _PP_ACCEPT_UNSTATED_EXTENT:
+        return None, 'EXTENT_UNKNOWN'
+    return evidence, ''
+
+
+def _pp_read_recovery(statement, topic_id):
+    """Positive proof that ``statement`` gives Manufacturer full recovery.
+
+    Returns ``(evidence, '')`` or ``(None, reason)``. ``NO_BINDING_DUTY`` means the
+    statement is not one of the recognized recovery constructions at all.
+    """
+    match = _PP_CUSTOMER_PAYS_RE.match(statement)
+    if match:
+        return _pp_read_object(match.group('object'), topic_id)
+    for pattern in _PP_PASSED_RES:
+        match = pattern.match(statement)
+        if match:
+            parts = match.groupdict()
+            return _pp_read_object(
+                f"{parts['object']} {parts.get('tail') or ''}", topic_id, bool(parts.get('full')))
+    match = _PP_INDEXED_PRICE_RE.match(statement)
+    if match:
+        how = match.group('how')
+        extra = re.sub(r'dollar[\s-]for[\s-]dollar|upwards?|downwards?|and|or|up|down|[\s,]', '', how)
+        if extra or not re.search(r'dollar[\s-]for[\s-]dollar', how):
+            return None, 'EXTENT_UNKNOWN'
+        if not re.search(r'\bup', how) and not re.search(r'\bincreases?\b', match.group('object')):
+            return None, 'SAVINGS_ONLY'
+        return _pp_read_object(match.group('object'), topic_id, True)
+    match = _PP_MAY_ADJUST_RE.match(statement)
+    if match:
+        return _pp_read_price_right(match.group('object'), topic_id)
+    return None, 'NO_BINDING_DUTY'
+
+
+def _pp_scope_overlap(statement, topic_id):
+    """True when ``statement`` names a cost the topic covers, or costs generally."""
+    text = _PP_SAVING_PHRASE_RE.sub(' ', _PP_OTHER_COST_RE.sub(' ', statement))
+    if not _PP_MOVES_GOODS_RE.search(text):
+        text = _PP_OWN_COST_RE.sub(' ', text)
+    elif topic_id == 'component_cost_change' and _PP_OWN_COST_RE.search(text):
+        return True
+    pattern = _PP_TARIFF_OVERLAP_RE if topic_id == 'tariffs_duties' else _PP_COST_OVERLAP_RE
+    return bool(pattern.search(text.strip()))
+
+
+def _pp_repaid(statement, following):
+    """True when Customer expressly repays the cost Manufacturer advances here.
+
+    The repayment must point back at that cost ("those same freight costs"). A
+    separate promise to pay freight is a competing allocation, not a bridge.
+    """
+    if _PP_FINAL_BURDEN_RE.search(statement):
+        return False
+    if _PP_REPAID_RE.search(statement):
+        return True
+    paid = {_PP_CATEGORY[word] for word in re.findall(r'[a-z]+', statement) if word in _PP_CATEGORY}
+    for other in following:
+        match = _PP_LINKED_REPAYMENT_RE.match(other)
+        if not match:
+            continue
+        repaid = match.group('object')
+        if repaid is None:
+            repaid = match.group('subject')
+        text = _PP_NEUTRAL_TAIL_RE.sub(' ', _PP_FULL_TAIL_RE.sub(' ', ' ' + repaid)).strip()
+        words = re.findall(r'[^\s,]+', text)
+        if any(word not in _PP_OBJECT_WORDS for word in words):
+            continue
+        named = {_PP_CATEGORY[word] for word in words if word in _PP_CATEGORY}
+        if set(words) & (_PP_CHANGE_WORDS | _PP_SAVING_WORDS | _PP_OTHER_SCOPE_WORDS):
+            continue
+        if (not words or set(words) & {'such', 'those', 'these', 'same'}) and (
+            not named or paid <= named
+        ):
+            return True
+    return False
+
+
+def _pp_money_term_is_harmless(statement, topic_id):
+    """True when a statement that names no covered cost cannot affect the recovery.
+
+    A statement about money is harmless only when its subject is recognized as
+    separate. Anything else about money may touch the recovery.
+    """
+    text = _PP_SAVING_PHRASE_RE.sub(' ', _PP_OTHER_COST_RE.sub(' ', statement))
+    if not _PP_ECONOMIC_RE.search(text):
+        return True
+    if _PP_INVOICE_DUTY_RE.match(text):
+        # When an invoice is paid does not say which costs it may include.
+        return not re.search(r'\b(?:pric\w+|costs?|increases?|surcharges?|only)\b', text)
+    restricted = _PP_RESTRICTS_RE.search(text)
+    if _PP_CUSTOMER_OWES_RE.match(text):
+        return not restricted
+    if _PP_NOT_CARRIED_RE.match(statement):
+        return True
+    unrelated = _PP_UNRELATED_SUBJECT_RE.sub(' ', statement)
+    if unrelated != statement and not _PP_MONEY_ITEM_RE.search(
+        re.sub(r'\bat\s+(?:manufacturer\'s|customer\'s|its)\s+(?:own\s+|sole\s+)?(?:cost|expense)\b',
+               ' ', _PP_OTHER_COST_RE.sub(' ', unrelated))
+    ):
+        return True
+    if _PP_PRICE_POINTER_RE.match(statement) or _PP_PAYMENT_MECHANICS_RE.match(statement):
+        return True
+    neutral = _PP_NEUTRAL_DUTY_RE.match(statement)
+    if neutral and not re.search(r'\b(?:and|or|but)\b', neutral.group('rest')):
+        return True
+    words = set(re.findall(r'[a-z]+', text))
+    if topic_id == 'tariffs_duties':
+        # Component, material, labor and freight terms are a separate topic.
+        return bool(words & set(_PP_CATEGORY)) and not words & _PP_TARIFF_WORDS
+    if words & (_PP_TARIFF_WORDS - {'trade', 'import'}):
+        return not words & _PP_PRICE_NOUNS
+    # Storage, tooling or inventory, with no second money item left beside it.
+    separate = _pp_scope_named_other(statement) or _PP_SAVING_PHRASE_RE.search(statement)
+    return bool(separate) and not _PP_MONEY_ITEM_RE.search(text)
+
+
+def _pp_conflict(statement, following, topic_id, same_sentence):
+    """Why ``statement`` prevents a commitment made elsewhere, or ``''``.
+
+    Known disjoint or neutral terms are cleared. A term that touches the same costs
+    and is not recognized blocks the commitment.
+    """
+    if topic_id == 'payment_timing':
+        if not re.search(r'\b(?:pay|pays|paid|payable|payments?|invoices?)\b', statement):
+            return ''
+        delivery = re.search(r'\bmanufacturer\s+(?:shall|will|may|must)\b', statement) and not re.search(
+            r'\bcustomer\s+(?:shall|will|may|must|pays)\b', statement)
+        conditional = not delivery and re.search(
+            rf'\bonly\b|\bsubject\s+to\b|\bwhen\b(?!\s+(?:due|invoiced|assessed)\b)|{_PP_PAYMENT_CONDITION_RE.pattern}', statement)
+        return 'CONTINGENT' if conditional or _PP_DOWNSTREAM_RE.search(statement) else ''
+    if _PP_DEFINITION_RE.search(statement):
+        return 'SCOPE_UNKNOWN'
+    overlap = _pp_scope_overlap(statement, topic_id)
+    if _PP_OVERRIDE_RE.search(statement) and overlap:
+        return 'UNRESOLVED_PRECEDENCE'
+    if not _PP_FINITE_RE.search(statement):
+        if _PP_QUALIFIER_START_RE.match(statement):
+            return 'UNRESOLVED_REFERENCE'
+        if same_sentence:
+            return 'PARSE_INCOMPLETE'
+        if len(statement.split()) <= 4 and not re.search(r'\b(?:manufacturer|customer)\b', statement):
+            return ''  # a heading or a list label
+    evidence, reason = _pp_read_recovery(statement, topic_id)
+    if evidence is not None:
+        return ''
+    if not overlap:
+        if _PP_PAID_BACK_RE.match(statement):
+            return 'COMPETING_ALLOCATION'
+        if same_sentence and _PP_BURDEN_RE.search(statement) and _PP_PRONOUN_RE.search(statement):
+            return 'COMPETING_ALLOCATION'
+        if (
+            _PP_RECOVERY_REFERENCE_RE.search(statement) and _PP_RESTRICTS_RE.search(statement)
+            and not _pp_scope_named_other(statement)
+        ):
+            return 'EXTENT_PARTIAL'
+        return '' if _pp_money_term_is_harmless(statement, topic_id) else 'UNRESOLVED_OVERLAP'
+    if reason in ('EXTENT_UNKNOWN', 'SCOPE_UNKNOWN', 'SAVINGS_ONLY'):
+        return ''
+    if _PP_NOT_CARRIED_RE.match(statement):
+        return ''
+    neutral = _PP_NEUTRAL_DUTY_RE.match(statement)
+    if neutral and all(
+        word in _PP_OBJECT_WORDS
+        for word in re.findall(r'\b(?:and|or|but)\s+([^\s,]+)', neutral.group('rest'))
+    ):
+        return ''
+    if _PP_BURDEN_RE.search(statement):
+        return '' if _pp_repaid(statement, following) else 'COMPETING_ALLOCATION'
+    if reason != 'NO_BINDING_DUTY':
+        return reason
+    return 'UNRESOLVED_OVERLAP'
+
+
+def _pp_only_other_scope_exposed(sentence, topic_id):
+    """True when each exposure phrase concerns only storage, tooling or inventory."""
+    return all(
+        _pp_scope_named_other(statement) and not _pp_scope_overlap(statement, topic_id)
+        for _, statement in _pp_statements(sentence)
+        if _pp_has_exposure(statement, topic_id)
+    ) and not any(
+        _phrase_matches_pp(sentence, phrase)
+        for phrase in _PP_EXPOSURE_PHRASES[topic_id]
+        if 'Manufacturer' not in phrase
+    )
+
+
+def _pp_scope_named_other(statement):
+    """True when ``statement`` names storage, tooling or inventory, and no tariff."""
+    words = set(re.findall(r'[a-z]+', statement))
+    return bool(words & _PP_OTHER_SCOPE_WORDS) and not words & _PP_TARIFF_WORDS
+
+
+def _pp_prove_recovery(sentence, topic_id):
+    """Prove a cost or tariff recovery in ``sentence``: ``(evidence, reason)``."""
+    statements = _pp_statements(sentence)
+    clauses = _pp_clauses(sentence)
+    texts = [text for _, text in statements]
+    best = 'NO_BINDING_DUTY'
+    proofs = []
+    for position, (index, statement) in enumerate(statements):
+        evidence, reason = _pp_read_recovery(statement, topic_id)
+        if evidence is not None:
+            proofs.append((position, index, evidence))
+        elif best == 'NO_BINDING_DUTY' and reason != best:
+            best = reason
+    if not proofs:
+        if best == 'NO_BINDING_DUTY' and re.search(
+            rf'\bmanufacturer\s+{_PP_DUTY}\s+(?:pay|reimburse|credit)\s+customer\b', ' '.join(texts),
+        ):
+            best = 'WRONG_DIRECTION'
+        return None, best
+    proved = {position for position, _, _ in proofs}
+    for position, statement in enumerate(texts):
+        if position not in proved:
+            reason = _pp_conflict(statement, texts[position + 1:], topic_id, True)
+            if reason:
+                return None, reason
+    # The phrase screens stay as vetoes behind the proof.
+    if any(_pp_recovery_partial(clauses, index) for _, index, _ in proofs) or (
+        _pp_recovery_limited(sentence)
+    ):
+        return None, 'EXTENT_PARTIAL'
+    if not _pp_commitment_clean(sentence):
+        return None, 'CONTINGENT'
+    if _pp_has_exposure(sentence, topic_id) and not _pp_only_other_scope_exposed(sentence, topic_id):
+        return None, 'COMPETING_ALLOCATION'
+    covered = {name for _, _, evidence in proofs for name in evidence['scope']}
+    bases = {evidence['basis'] for _, _, evidence in proofs}
+    return {
+        'scope': [name for name in (*_PP_ALL_COSTS, 'tariff') if name in covered],
+        'basis': bases.pop() if len(bases) == 1 else 'increases and actual costs',
+        'extent': 'full' if all(e['extent'] == 'full' for _, _, e in proofs) else 'unstated',
+    }, ''
+
+
+def _pp_prove_payment(sentence):
+    """Prove a Customer payment term in ``sentence``: ``(evidence, reason)``."""
+    clauses = _pp_clauses(sentence)
+    plain = _pp_plain(sentence)
+    banned = not _pp_setoff_carveout(sentence) and any(
+        _pp_customer_right_prohibited(clause) for clause in clauses)
+    if not banned and not _pp_has_protection(sentence, 'payment_timing'):
+        return None, 'NO_BINDING_DUTY'
+    if _PP_DOWNSTREAM_RE.search(plain):
+        return None, 'CONTINGENT'
+    if banned:
+        return {'scope': ['no set-off'], 'basis': 'payment', 'extent': 'full'}, ''
+    if not _pp_commitment_clean(sentence):
+        return None, 'EXTENT_PARTIAL' if _pp_recovery_limited(sentence) else 'CONTINGENT'
+    for clause in clauses:
+        if not _pp_has_protection(clause, 'payment_timing'):
+            continue
+        text = _pp_plain(clause)
+        if _PP_SUPPLIER_PAYER_RE.search(text):
+            return None, 'WRONG_DIRECTION'
+        if _PP_PAYMENT_CONDITION_RE.search(text):
+            return None, 'CONTINGENT'
+        if 'interest' not in text and _PP_SHARE_RE.search(text):
+            return None, 'EXTENT_PARTIAL'
+        words = re.findall(r"[a-z][a-z'-]*", text)
+        if any(word not in _PP_PAYMENT_WORDS for word in words):
+            return None, 'PARSE_INCOMPLETE'
+    return {'scope': ['payment timing'], 'basis': 'payment', 'extent': 'full'}, ''
+
+
+def _pp_prove(sentence, topic_id):
+    """The one gate every CRA-04 commitment passes: ``(evidence, reason)``."""
+    if topic_id == 'payment_timing':
+        return _pp_prove_payment(sentence)
+    if topic_id in ('component_cost_change', 'tariffs_duties'):
+        return _pp_prove_recovery(sentence, topic_id)
+    return None, 'SCOPE_UNKNOWN'
+
+
+def _pp_context_conflicts(units, topic_id):
+    """Sentences anywhere in the supplied text that block a commitment, by index."""
+    texts = [[text for _, text in _pp_statements(sentence)] for sentence, _ in units]
+    found = {}
+    for number, statements in enumerate(texts):
+        after = texts[number + 1] if number + 1 < len(texts) else []
+        for position, statement in enumerate(statements):
+            if topic_id != 'payment_timing' and _PP_QUALIFIER_START_RE.match(statement) and (
+                not _PP_FINITE_RE.search(statement)
+                and (number == 0 or _pp_prove(units[number - 1][0], topic_id)[0] is None)
+            ):
+                continue  # a stray qualifier that follows some other term
+            reason = _pp_conflict(statement, statements[position + 1:] + after, topic_id, False)
+            if (
+                not reason and number and position == 0 and _PP_REFERS_BACK_RE.match(statement)
+                and _pp_read_recovery(statement, topic_id)[1] == 'NO_BINDING_DUTY'
+                and _pp_prove(units[number - 1][0], topic_id)[0] is not None
+            ):
+                reason = 'UNRESOLVED_REFERENCE'
+            if reason:
+                found[number] = reason
+                break
+    return found
+
+
+def _pp_eligibility_note(records):
+    """One plain-English line on what is committed, or why it is not."""
+    committed = [r for r in records if r['disposition'] == 'commitment' and r['basis'] != 'payment']
+    parts = []
+    if committed:
+        covers = list(dict.fromkeys(
+            f"{' and '.join(filter(None, [', '.join(r['scope'][:-1]), r['scope'][-1]]))} "
+            f"({r['basis']})" for r in committed))
+        parts.append(f"Commitment covers only: {'; '.join(covers)}.")
+        if any(r['extent'] == 'unstated' for r in committed):
+            parts.append('The wording does not say “all” or “100%”.')
+    reasons = list(dict.fromkeys(_PP_REASONS[code] for r in records for code in r['reasons']))
+    if reasons:
+        parts.append(f"Why review: {'; '.join(reasons)}.")
+    return ' '.join(parts)
+
+
 def _label_pricing_sentence(sentence, topic_id):
     """Assign a sentence label by the CRA-04 priority order for one topic."""
-    exposure = _pp_has_exposure(sentence, topic_id)
-    protection = _pp_has_protection(sentence, topic_id)
-    # A prohibited withhold / set-off right protects Manufacturer; do not let
-    # the bare ``no`` exclusion turn that into Needs review. Negation is
-    # clause-scoped so a later un-negated withhold still counts as exposure.
-    if (
-        topic_id == 'payment_timing'
-        and not exposure
-        and not _pp_setoff_carveout(sentence)
-        and any(
-            _pp_customer_right_prohibited(clause)
-            for clause in _pp_clauses(sentence)
-        )
+    if _pp_prove(sentence, topic_id)[0] is not None and (
+        topic_id != 'payment_timing' or not _pp_has_exposure(sentence, topic_id)
     ):
         return _PP_LABEL_COMMITMENT
-    if exposure and protection:
-        return _PP_LABEL_NEEDS_REVIEW
-    if exposure:
+    if _pp_has_exposure(sentence, topic_id) and not _pp_has_protection(sentence, topic_id):
         return _PP_LABEL_EXPOSURE
-    if protection and _pp_commitment_clean(sentence):
-        return _PP_LABEL_COMMITMENT
     return _PP_LABEL_NEEDS_REVIEW
 
 
@@ -2979,29 +3709,82 @@ def build_pricing_payment(state, playbook, clauses):
         if not isinstance(topic, dict):
             continue
         topic_id = str(topic.get('id') or '')
-        quotes = []
+        matched = []
         seen = set()
-        for sentence, section in units:
-            if not _sentence_matches_pp_topic(sentence, topic):
-                continue
+        for number, (sentence, section) in enumerate(units):
             quote_text = _normalize_ws(sentence)
+            evidence, reason = _pp_prove(quote_text, topic_id)
+            # A proved cost recovery is shown even when no playbook term matches it.
+            if not _sentence_matches_pp_topic(sentence, topic) and (
+                evidence is None or topic_id != 'component_cost_change'
+            ):
+                continue
             key = (quote_text.lower(), section)
             if key in seen:
                 continue
             seen.add(key)
-            quote = {
-                'text': quote_text,
-                'label': _label_pricing_sentence(quote_text, topic_id),
-            }
+            label = _label_pricing_sentence(quote_text, topic_id)
+            matched.append([number, quote_text, section, label, evidence, reason])
+
+        # Context review: a commitment stands only if nothing else in the supplied
+        # text competes with it. The competing sentence is quoted beside it.
+        conflicts = {}
+        if any(row[3] == _PP_LABEL_COMMITMENT for row in matched):
+            conflicts = _pp_context_conflicts(units, topic_id)
+            # A fixed-price term is its own exposure beside the commitment; only a
+            # cost Manufacturer carries takes the commitment away.
+            for number, _text, _section, label, _evidence, _reason in matched:
+                if label == _PP_LABEL_EXPOSURE and conflicts.get(number) != 'COMPETING_ALLOCATION':
+                    conflicts.pop(number, None)
+                # A payment sentence already shown for review speaks for itself.
+                elif topic_id == 'payment_timing' and label != _PP_LABEL_COMMITMENT:
+                    conflicts.pop(number, None)
+        shown = {row[0] for row in matched}
+        for number, reason in conflicts.items():
+            quote_text, section = _normalize_ws(units[number][0]), units[number][1]
+            if number not in shown and (quote_text.lower(), section) not in seen:
+                seen.add((quote_text.lower(), section))
+                matched.append([number, quote_text, section, _PP_LABEL_NEEDS_REVIEW, None, reason])
+        matched.sort(key=lambda row: row[0])
+        withheld = False
+        quotes = []
+        records = []
+        for _number, quote_text, section, label, evidence, reason in matched:
+            reasons = [reason] if reason else []
+            if label == _PP_LABEL_COMMITMENT and conflicts:
+                label = _PP_LABEL_NEEDS_REVIEW
+                reasons = list(dict.fromkeys(conflicts.values()))
+                withheld = True
+            quote = {'text': quote_text, 'label': label}
             if section:
                 quote['section'] = section
             quotes.append(quote)
+            if label != _PP_LABEL_EXPOSURE:
+                records.append({
+                    'text': quote_text,
+                    'disposition': (
+                        'commitment' if label == _PP_LABEL_COMMITMENT else 'needs review'),
+                    **(evidence or {'scope': [], 'basis': '', 'extent': 'unknown'}),
+                    'reasons': reasons,
+                    'conflictsWith': (
+                        [_normalize_ws(units[n][0]) for n in conflicts]
+                        if evidence and reasons else []),
+                })
         status = _pricing_topic_status(quotes)
+        if withheld and any(quote['label'] == _PP_LABEL_EXPOSURE for quote in quotes):
+            status = _PP_STATUS_CONFLICTING
+        if status == _PP_STATUS_COMMITMENT and topic_id == 'component_cost_change' and not any(
+            {'component', 'material'} & set(record['scope']) for record in records
+        ):
+            # "All freight costs" is a freight commitment, not a component one.
+            status = _PP_STATUS_NEEDS_REVIEW
+            records[-1]['reasons'] = ['SCOPE_INCOMPLETE']
         entry = {
             'id': topic_id,
             'title': str(topic.get('title') or ''),
             'status': status,
             'quotes': quotes,
+            'eligibility': records,
         }
         if status != _PP_STATUS_COMMITMENT:
             entry['proposedAsk'] = str(topic.get('proposedAsk') or '')
@@ -3009,6 +3792,7 @@ def build_pricing_payment(state, playbook, clauses):
 
     result = {
         'unavailable': False,
+        'eligibilityRule': _PP_ELIGIBILITY_RULE,
         'topics': topics_out,
         'truncatedWarning': truncated,
     }
@@ -3082,6 +3866,12 @@ def format_pricing_payment_panel(pricing):
                     f'<p class="demand-commitments-quote-label">{meta}</p>'
                 )
                 parts.append('</blockquote>')
+            eligibility_note = _pp_eligibility_note(topic.get('eligibility') or [])
+            if eligibility_note:
+                parts.append(
+                    f'<p class="demand-commitments-note">'
+                    f'{html.escape(eligibility_note)}</p>'
+                )
             ask = topic.get('proposedAsk')
             if ask and topic.get('status') != _PP_STATUS_COMMITMENT:
                 parts.append(

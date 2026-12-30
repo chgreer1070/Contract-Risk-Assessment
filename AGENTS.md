@@ -149,6 +149,18 @@ These are exactly the CI jobs. Everything runs on CPU with no network or model.
   `cra04_pricing_exposure`, `cra04_pricing_protected`, `cra04_pricing_missing`,
   `cra04_pricing_mixed`. The axe-core CI script scans the default template,
   `cra03_demand_exposure`, and `cra04_pricing_exposure`.
+- **CRA-04 commitments need positive proof (`cra04-eligibility-1`):** `_pp_prove`
+  is the only route to a "Customer commitment" label. It must parse a binding
+  duty, the covered costs and a recovery that is not partial, using a closed
+  vocabulary; an unknown word leaves the sentence at "Needs review". The rest of
+  the supplied text is then checked, and a sentence that puts the same cost on
+  Manufacturer is quoted and withholds the commitment. The older phrase screens
+  can only veto. To support new wording, extend the grammar and add a paired
+  case that must stay "Needs review"; do not add another denial phrase. Each
+  topic carries `eligibility` records (scope, basis, extent, reasons) and the
+  panel states them. `tests/pricing_eligibility_oracle.json` is frozen: change
+  an expected result only with a documented reason. Wording with no "all" or
+  "100%" still counts and the panel says so (`_PP_ACCEPT_UNSTATED_EXTENT`).
 - **Calibration:** `generate_dashboard.py` applies a calibrator only if
   `calibration/calibrator.json` (or `$CONTRACT_RISK_CALIBRATOR`) exists. Never
   commit a calibrator fitted on the synthetic seed dataset.
