@@ -2021,18 +2021,27 @@ _PP_LIMIT_RE = re.compile(
 )
 # A separate clause's limit is unrelated only when it is bound to a named
 # operational metric and nothing in the clause refers to money or the
-# recovery. An ambiguous cap stays a limit.
+# recovery. A bare or "eligible" quantity could cap what is recovered, so a
+# quantity counts only as an order, storage or production quantity. An
+# ambiguous cap stays a limit.
+_PP_OPERATION = (
+    r'(?:storage|warehouse|inventory|stock|order|production|manufacturing|assembly|plant|'
+    r'line|batch|lot|shipment|shipping|delivery|pallet|container|tooling|test)'
+)
 _PP_METRIC = (
-    r'(?:capacity|storage|inventory|stock|quantit(?:y|ies)|volumes?|lead[\s-]+times?|'
-    r'temperatures?|humidity|weights?|heights?|dimensions?|headcount|throughput|'
-    r'output|utili[sz]ation|pallets?|units?|batch\s+sizes?|order\s+sizes?)\b'
+    r'(?:(?:(?:available|total|permitted|allowable|physical|rated|operating|on[\s-]hand|'
+    r'purchase|daily|weekly|monthly|annual|unit|'
+    rf'{_PP_OPERATION})\s+){{0,3}}?'
+    r'(?:capacity|storage|inventory|stock|lead[\s-]+times?|temperatures?|humidity|weights?|'
+    r'heights?|dimensions?|headcount|throughput|utili[sz]ation|batch\s+sizes?|order\s+sizes?|'
+    rf'{_PP_OPERATION}\s+(?:quantit(?:y|ies)|volumes?|output|units?)|'
+    rf'(?:quantit(?:y|ies)|volumes?|units?|pallets?)\s+per\s+{_PP_OPERATION})\b)'
 )
 _PP_METRIC_LIMIT_RE = re.compile(
     # "maximum storage capacity"
-    r'\b(?:maximum|ceiling|caps?)\s+'
-    rf'(?:(?!(?:per|of|is|are|shall|will|must|may|for|in|on|at)\b)\w+\s+){{0,2}}?{_PP_METRIC}|'
+    rf'\b(?:maximum|ceiling|caps?)\s+{_PP_METRIC}|'
     # "Storage capacity has a maximum of 500": the metric is the subject
-    r'^(?:(?!(?:maximum|ceiling|caps?|per|for|of|in|on|at|regardless)\b)[\w\'-]+\s+){0,4}?'
+    r'^(?:(?:the|manufacturer\'s|supplier\'s|seller\'s)\s+)?'
     rf'{_PP_METRIC}\s+(?:shall|will|must|may|is|are|has|have)\b[^,]*?'
     r'\b(?:limited\s+to|maximum|ceiling|caps?)\b',
     re.I,
@@ -2043,18 +2052,132 @@ _PP_LIMIT_ON_RECOVERY_RE = re.compile(
     r'adjustments?|changes?|charges?|surcharges?|tariffs?|duties|amounts?|sums?|totals?|'
     r'aggregate|fees?|rates?|pay\w*|bear\w*|reimburs\w*|recover\w*|contribut\w*|'
     r'invoices?|interest|liabilit\w+|obligations?|responsibilit\w+|share|portion|it|'
+    r'eligib\w+|qualif\w+|cover\w*|claim\w*|compensa\w+|allocat\w+|entitle\w*|'
     r'this|that|these|those|such)\b',
+    re.I,
+)
+# A stated share below the whole: percentages, word and numeric fractions, and
+# amounts measured from a threshold. 100% is the whole.
+_PP_NUMBER_WORD = (
+    r'(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|'
+    r'(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand)'
+)
+_PP_ORDINAL = (
+    r'(?:third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|'
+    r'\w+teenth|\w+tieth|hundredth|thousandth)'
+)
+_PP_CURRENCY = (
+    r'(?:[$€£¥]|\b(?:USD|EUR|GBP|JPY|CNY|RMB|CAD|AUD|CHF|MXN|INR|SGD)\b)'
+)
+_PP_SHARE_RE = re.compile(
+    r'(?<![\d.])(?!100(?:\.0+)?\s*(?:%|per\s?cent))\d+(?:\.\d+)?\s*(?:%|per\s?cent(?:um)?\b)|'
+    r'\b(?!hundred\b)[a-z]+\s+(?:\(\d+\)\s*)?per\s?cent(?:um)?\b|'
+    r'\bhalf\b(?![\s-]+year)|\bhalves\b|'
+    r'\b(?:one|three)[\s-]+quarters?\b|\bquarters?\s+of\s+(?!\d|(?:the|each|a)\s+\w*\s*year)|'
+    # "two fifths", "one-eighth of", "a tenth of" but not "a third party"
+    rf'\b{_PP_ORDINAL}s\b|'
+    rf'\b(?:{_PP_NUMBER_WORD}|\d+)[\s-]+{_PP_ORDINAL}\b(?![\s-]+part(?:y|ies)\b)|'
+    rf'\ban?\s+{_PP_ORDINAL}\s+of\b|'
+    r'(?<![\d/])\d{1,3}\s*/\s*\d{1,3}(?![\d/])|'
+    r'(?<![\d.])0?\.\d+\s+(?:of|times)\b|\b(?:at|by)\s+(?:a\s+)?0?\.\d+|'
+    # "at the rate in Schedule B" is not shown to be the whole
+    r'\b(?:at|in|by)\s+(?:an?|the)\s+(?:\w+\s+){0,2}?'
+    r'(?:rate|proportion|fraction|percentage|factor)\b'
+    r'(?!\s+(?:of|equal\s+to)\s+(?:100\s*(?:%|per\s?cent)|(?:one\s+)?hundred\s+per\s?cent))|'
+    # "the first $10,000", "above ten thousand" but not "the first 90 days"
+    r'\b(?:first|next|last|initial|exceed\w*|in\s+excess\s+of|above|over|beyond|more\s+than|'
+    r'below|under|at|by|to|amount\s+of)\s+(?:the\s+(?:first\s+)?)?'
+    rf'{_PP_CURRENCY}\s*\d|'
+    r'\b(?:first|exceed\w*|in\s+excess\s+of|above|over|beyond|more\s+than)\s+'
+    rf'(?:\d[\d,.]*|{_PP_NUMBER_WORD}(?:[\s-]+{_PP_NUMBER_WORD})*)\b'
+    r'(?!\s*(?:\(\d+\)\s*)?(?:(?:business|calendar|working)\s+)?(?:days?|weeks?|months?|years?)\b)|'
+    # "$10,000 of increases", "40 cents of each dollar"
+    rf'{_PP_CURRENCY}\s*\d[\d,.]*\s+(?:of|for|towards?)\b|\bcents\s+(?:of|on|per|for)\b',
     re.I,
 )
 # Customer takes less than the whole increase, or takes it only conditionally.
 _PP_PARTIAL_RECOVERY_RE = re.compile(
-    r'(?<![\d.])(?!100(?:\.0+)?\s*(?:%|per\s?cent\b))\d+(?:\.\d+)?\s*(?:%|per\s?cent\b)|'
-    r'\b(?!hundred\b)[a-z]+\s+(?:\(\d+\)\s*)?per\s?cent\b|'
-    r'\b(?:half|one[\s-]third|two[\s-]thirds|quarters?|portion|part|partial\w*|'
-    r'share\s+of|pro[\s-]rata|only|net\s+of|minus|less(?!\s+than)|'
+    r'(?<!\beach )(?<!\bper )(?<!\bevery )\bpart\b(?!\s+(?:numbers?|prices?|costs?|types?)\b)|'
+    r'\b(?:portion|partial\w*|(?:some|most|certain|majority|bulk|remainder|balance)\s+of|'
+    r'(?:its|customer\'s)\s+(?:\w+\s+)?share|'
+    r'share\s+of|pro[\s-]rata|only|net\s+of|minus|less(?!\s+than)|deductible|de\s+minimis|'
     r'approv\w+|consent\w*|agree[sd]?(?!\s+(?:that|to)\b)|discretion|ratio|'
+    r'customer\'s\s+(?:sole\s+)?(?:option|election|choice)|'
+    r'(?:decided|determined|set|selected|chosen|fixed|negotiated|accepted)\s+by\s+'
+    r'(?:the\s+)?(?:customer|buyer|purchaser|parties)|'
+    r'(?:customer|buyer|purchaser)\s+(?:decides|determines|selects|chooses|elects|accepts)|'
     r'basis\s+points?|to\s+the\s+extent|(?:so|as)\s+long\s+as|until|'
     r'when\s+customer|provided(?!\s+(?:in|by|under|for|herein)\b))\b',
+    re.I,
+)
+# The increase may go somewhere other than Customer.
+_PP_ALTERNATIVE_RE = re.compile(
+    r'\bor\s+(?:(?:shall|will|may|to|be|is|are|otherwise|instead|partly)\s+)*'
+    r'(?:absorb\w*|retain\w*|bear|borne|shared?|split|waived?|written\s+off)\b|'
+    r'\b(?:customer|buyer|purchaser)\s+(?:and/)?or\s+(?:(?:to|by)\s+)?(?:the\s+)?'
+    r'(?:manufacturer|supplier|seller|contractor)\b(?!\'s)|'
+    r'\beither\s+(?:party|manufacturer|supplier|seller|customer|buyer)\b|\balternatively\b|'
+    r'\b(?:shared|split|divided|apportioned)\b',
+    re.I,
+)
+# Manufacturer keeps some of the cost: "Manufacturer shall absorb <object>".
+_PP_SUPPLIER_KEEPS_RE = re.compile(
+    _PP_SUPPLIER + r'\s+(?:(?:shall|will|must|may|agrees?\s+to|elects?\s+to)\s+)*(?:\w+ly\s+)?'
+    r'(?:(?P<keeps>absorbs?|covers?|assumes?|waives?|forgoes?|forego|'
+    r'(?:be|is)\s+responsible\s+for)|(?P<pays>pays?|retains?|funds?|contributes?|credits?))\s+'
+    r'(?P<object>[^;]+)',
+    re.I,
+)
+# "... is absorbed by Manufacturer". Without a verb or conjunction the words only
+# describe what Customer reimburses ("increases borne by Manufacturer").
+_PP_KEPT_BY_SUPPLIER_RE = re.compile(
+    r'(?:^|(?<!\bthat )(?<!\bwhich )\b(?:or|and|be|is|are|partly)\s+)(?:\w+ly\s+)?'
+    r'(?:absorbed|borne|retained|assumed)\s+by\s+(?:the\s+)?'
+    r'(?:manufacturer|supplier|seller|contractor)\b|'
+    r'\b(?:remains?|stays?|rests?)\s+with\s+(?:the\s+)?'
+    r'(?:manufacturer|supplier|seller|contractor)\b|'
+    r'\bfor\s+(?:manufacturer|supplier|seller|contractor)\'s\s+(?:own\s+)?account\b',
+    re.I,
+)
+# "The parties shall share increases", "increases shall be split equally".
+_PP_COST_SHARED_RE = re.compile(
+    r'\b(?:shall|will|must|may)\s+(?:\w+ly\s+)?(?:share|split|divide|apportion)\s+'
+    r'(?P<object>[^;]+)|'
+    r'^(?P<shared>[^;]*?)\b(?:be|is|are)\s+(?:\w+ly\s+)?(?:shared|split|divided|apportioned)\b',
+    re.I,
+)
+_PP_KEPT_SHARE_RE = re.compile(
+    r'\b(?:balance|remainder|rest|difference|shortfall|portion|share)\b', re.I,
+)
+# Costs the playbook topic covers: component, material, labor and freight.
+_PP_TOPIC_COST_RE = re.compile(
+    r'\b(?:increases?|costs?|prices?|surcharges?|labou?r|freight|it|them|these|those)\b', re.I,
+)
+# Customer controls how much, or whether, it pays.
+_PP_CUSTOMER_DECIDES_RE = re.compile(
+    _PP_CUSTOMER + r'\s+(?:(?:shall|will|must|may|can)\s+)?(?:\w+ly\s+)?'
+    r'(?:decide|determine|set|select|choose|fix|establish|negotiate|approve|reject|refuse|'
+    r'decline|veto|limit|reduce)s?\s+(?:on\s+|upon\s+|whether\s+|to\s+(?:pay|accept)\s+)*'
+    r'(?P<object>[^;]+)|'
+    r'^(?P<decided>[^;]*?)\b(?:shall|will|must|may|is|are)\s+(?:to\s+)?be\s+(?:\w+ly\s+)?'
+    r'(?:decided|determined|set|selected|chosen|fixed|negotiated|agreed)'
+    r'(?:\s+(?:by\s+(?:the\s+)?(?:customer|buyer|purchaser|parties)|between\s+the\s+parties)\b)',
+    re.I,
+)
+_PP_DECIDED_AMOUNT_RE = re.compile(
+    r'\b(?:amounts?|share|portion|percentage|rate|how\s+much|increases?|adjustments?|'
+    r'pass[\s-]+through|recovery|reimbursement|it|them|these|those)\b',
+    re.I,
+)
+_PP_DEDUCTIBLE_RE = re.compile(r'\b(?:deductible|de\s+minimis)\b', re.I)
+_PP_RECOVERY_WORD_RE = re.compile(
+    r'\b(?:increases?|pass(?:ed)?[\s-]+through|recover\w*|reimburs\w*|share|portion)\b', re.I,
+)
+# A duty to tell Customer about increases says nothing about who pays them.
+_PP_NOTICE_DUTY_RE = re.compile(
+    _PP_SUPPLIER + r'\s+(?:shall|will|must|may)\s+(?:\w+ly\s+)?(?:notify|document|report|'
+    r'(?:give|provide|submit|deliver|send|keep|maintain)\s+(?:\w+\s+){0,3}?'
+    r'(?:notice|evidence|documentation|reports?|records?|details?))\b',
     re.I,
 )
 _PP_APPROVAL_REQUIRED_RE = re.compile(
@@ -2333,7 +2456,8 @@ def _pp_has_protection(sentence, topic_id):
                 _phrase_matches_pp(clause, phrase)
                 and _PP_PRICE_ADJUST_SCOPE_RE.search(clause)
                 and (_PP_INCREASE_RE.search(clause) or not _PP_SAVINGS_RE.search(clause))
-                for clause in clauses
+                and not _pp_recovery_partial(clauses, index)
+                for index, clause in enumerate(clauses)
             ):
                 return True
             continue
@@ -2350,23 +2474,105 @@ def _pp_allocates_cost_change(clause):
     )
 
 
-def _pp_recovery_partial(clauses, index):
-    """True when the recovery in ``clauses[index]`` is partial or conditional.
+def _pp_object_head(text):
+    """The leading noun phrase of ``text``, before any modifier."""
+    return _PP_MODIFIER_RE.split(text, maxsplit=1)[0]
 
-    A later clause counts when it is a fragment of the same promise ("but only
-    at 50%"), refers back to the recovery, or requires an approval.
-    """
-    return bool(_PP_PARTIAL_RECOVERY_RE.search(clauses[index])) or any(
-        _PP_APPROVAL_REQUIRED_RE.search(later)
-        or (
-            _PP_PARTIAL_RECOVERY_RE.search(later)
-            and (
-                not re.search(r'\b(?:shall|will|must|may|is|are|has|have)\b', later, re.I)
-                or re.search(r'\b(?:it|this|that|these|those|such)\b', later, re.I)
-            )
-        )
-        for later in clauses[index + 1:]
+
+def _pp_unrelated_operation(clause):
+    """True when ``clause`` is about storage, orders or the like, not increases."""
+    return bool(
+        re.search(rf'\b{_PP_OPERATION}\b', clause, re.I) and not _PP_INCREASE_RE.search(clause)
     )
+
+
+def _pp_supplier_keeps_cost(clause):
+    """True when ``clause`` leaves Manufacturer some of the cost."""
+    if _pp_unrelated_operation(clause):
+        return False
+    for match in _PP_SUPPLIER_KEEPS_RE.finditer(clause):
+        head = _pp_object_head(match.group('object'))
+        if _PP_SAVINGS_RE.search(head) and not _PP_INCREASE_RE.search(head):
+            continue
+        if (
+            _PP_KEPT_SHARE_RE.search(head)
+            or _PP_SHARE_RE.search(match.group('object'))
+            or (match.group('keeps') and _PP_TOPIC_COST_RE.search(head))
+        ):
+            return True
+    for match in _PP_COST_SHARED_RE.finditer(clause):
+        head = _pp_object_head(match.group('object') or match.group('shared') or '')
+        if _PP_TOPIC_COST_RE.search(head) and (
+            _PP_INCREASE_RE.search(head) or not _PP_SAVINGS_RE.search(head)
+        ):
+            return True
+    kept = _PP_KEPT_BY_SUPPLIER_RE.search(clause)
+    if not kept:
+        return False
+    subject = clause[:kept.start()]
+    if _PP_SAVINGS_RE.search(subject) and not _PP_INCREASE_RE.search(subject):
+        return False
+    return not subject.strip() or any(
+        pattern.search(subject)
+        for pattern in (_PP_TOPIC_COST_RE, _PP_KEPT_SHARE_RE, _PP_SHARE_RE)
+    )
+
+
+def _pp_customer_decides_amount(clause):
+    """True when ``clause`` lets Customer set or refuse what it pays."""
+    return not _pp_unrelated_operation(clause) and any(
+        _PP_DECIDED_AMOUNT_RE.search(_pp_object_head(match.group('object') or match.group('decided')))
+        for match in _PP_CUSTOMER_DECIDES_RE.finditer(clause)
+        if match.group('object') or match.group('decided')
+    )
+
+
+def _pp_recovery_partial(clauses, index):
+    """True when the recovery in ``clauses[index]`` is not shown to be full.
+
+    Every cost-change route to a commitment uses this check. The recovery's own
+    clause must state no share, condition or alternative payer, and no other
+    clause may leave Manufacturer part of the cost, set a deductible, give
+    Customer control of the amount, or state a share of the recovery. A later
+    clause also counts when it is a fragment of the same promise ("but only at
+    50%"), refers back to the recovery, or requires an approval.
+    """
+    own = clauses[index]
+    if any(
+        pattern.search(own)
+        for pattern in (_PP_SHARE_RE, _PP_PARTIAL_RECOVERY_RE, _PP_ALTERNATIVE_RE)
+    ):
+        return True
+    # "Manufacturer or Customer shall bear" splits before "Customer shall".
+    if index and re.search(_PP_SUPPLIER + r'$', clauses[index - 1], re.I):
+        return True
+    if any(
+        _pp_supplier_keeps_cost(clause)
+        or _pp_customer_decides_amount(clause)
+        for clause in clauses
+    ):
+        return True
+    for position, other in enumerate(clauses):
+        if position == index:
+            continue
+        if _PP_DEDUCTIBLE_RE.search(other) or (
+            _PP_SHARE_RE.search(other)
+            and _PP_RECOVERY_WORD_RE.search(other)
+            and not _PP_NOTICE_DUTY_RE.search(other)
+        ):
+            return True
+        if position > index and (
+            _PP_APPROVAL_REQUIRED_RE.search(other)
+            or (
+                (_PP_SHARE_RE.search(other) or _PP_PARTIAL_RECOVERY_RE.search(other))
+                and (
+                    not re.search(r'\b(?:shall|will|must|may|is|are|has|have)\b', other, re.I)
+                    or re.search(r'\b(?:it|this|that|these|those|such)\b', other, re.I)
+                )
+            )
+        ):
+            return True
+    return False
 
 
 def _pp_passes_through_increase(clause):

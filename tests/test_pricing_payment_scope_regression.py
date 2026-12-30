@@ -535,6 +535,8 @@ def test_live_customer_withholding_right_is_exposure(sentence):
     "Customer shall pay invoices adjusted for material cost savings passed through to Customer.",
     "Manufacturer may adjust prices to reflect material cost savings.",
     "Customer shall pay invoices and Manufacturer shall ensure material cost savings are passed through to Customer.",
+    # Labor is inside this topic: the playbook ask covers "component, material,
+    # labor or freight costs", so labor left with Manufacturer is not full recovery.
     "Customer shall bear all component price increases and Manufacturer shall bear all labor.",
 ])
 def test_incomplete_cost_recovery_is_review(sentence):
@@ -613,3 +615,164 @@ def test_net_of_savings_affects_cost_topic_but_not_payment_topic():
                 "savings passed through to Customer.")
     _assert_single(_COST, sentence, _R)
     _assert_single(_PAY, sentence, _C)
+
+# --- Step-3b review counterexamples and near neighbours -----------------------
+
+# Cost: every route to a commitment needs full recovery. A fraction, deductible,
+# Customer-set amount, alternative payer or eligible-quantity cap is review.
+
+@pytest.mark.parametrize("sentence", [
+    "Material cost increases shall be passed through to Customer at two fifths of actual increases.",
+    "Material cost increases shall be passed through to Customer at three eighths of actual increases.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall absorb the first $10,000 of increases.",
+    "Material cost increases shall be passed through to Customer; Customer will decide the amount.",
+    "Manufacturer may adjust component prices to recover 50% of material cost increases.",
+    "Manufacturer may adjust component prices to reflect material cost savings.",
+    "Material cost increases shall be passed through to Customer or absorbed by Manufacturer.",
+    "Customer shall bear material cost increases; maximum eligible quantity is 500 units.",
+    "Material cost increases shall be passed through to Customer at one-tenth of actual increases.",
+    "Four fifths of material cost increases shall be passed through to Customer.",
+    "A fifth of material cost increases shall be passed through to Customer.",
+    "Material cost increases shall be passed through to Customer at 2/5 of actual increases.",
+    "Material cost increases shall be passed through to Customer at 0.4 of actual increases.",
+    "Material cost increases shall be passed through to Customer at the rate stated in Schedule B.",
+    "Three quarters of material cost increases shall be passed through to Customer.",
+    "Customer shall bear two fifths of material cost increases.",
+    "Material cost increases in excess of $10,000 shall be passed through to Customer.",
+    "Material cost increases exceeding ten thousand dollars shall be passed through to Customer.",
+    "Customer shall bear $5,000 of material cost increases.",
+    "Manufacturer shall absorb the first $10,000 of increases; all other material cost increases shall be passed through to Customer.",
+    "Material cost increases shall be passed through to Customer; the first $10,000 is absorbed by Manufacturer.",
+    "Material cost increases shall be passed through to Customer; the first $10,000 of increases remains with Manufacturer.",
+    "Material cost increases shall be passed through to Customer; a $10,000 deductible applies.",
+    "Material cost increases shall be passed through to Customer, and Manufacturer shall pay the first EUR 10,000.",
+    "Material cost increases shall be passed through to Customer; Customer's share is 40%.",
+    "Material cost increases shall be passed through to Customer; Customer shall determine the amount.",
+    "Material cost increases shall be passed through to Customer; the amount shall be determined by Customer.",
+    "Material cost increases shall be passed through to Customer; Customer may reject any increase.",
+    "Customer shall bear material cost increases; Manufacturer shall absorb the first $10,000 of increases.",
+    "Manufacturer may adjust component prices on written notice; Manufacturer shall absorb the first $10,000 of increases.",
+    "Manufacturer may adjust component prices to recover two fifths of material cost increases.",
+    "Manufacturer may adjust component prices only with Customer's approval.",
+    "Manufacturer may adjust component prices on written notice; Customer will decide the amount.",
+    "Manufacturer may increase component prices to recover material cost increases or absorb them.",
+    "Material cost increases shall be passed through to Customer, or absorbed by Manufacturer.",
+    "Material cost increases shall be passed through to Customer or Manufacturer.",
+    "Customer shall bear material cost increases or Manufacturer shall absorb them.",
+    "Either Manufacturer or Customer shall bear material cost increases.",
+    "Customer shall bear material cost increases; maximum quantity is 500 units.",
+    "Customer shall bear material cost increases; the maximum covered volume is 500 units.",
+    "Customer shall bear material cost increases; eligible quantity has a maximum of 500 units.",
+    "Customer shall bear material cost increases; the maximum order quantity eligible for pass-through is 500 units.",
+    "Manufacturer may adjust component prices on written notice; maximum eligible quantity is 500 units.",
+    "Customer shall bear nine-tenths of all material cost increases.",
+    "Customer shall bear a quarter of all material cost increases.",
+    "Customer shall bear one quarter of all material cost increases.",
+    "Customer shall bear two and one half percent of material cost increases.",
+    "Customer shall bear most of the material cost increases.",
+    "Manufacturer may increase component prices by 5% per year.",
+    "Manufacturer may increase component prices by $2 per unit.",
+    "Manufacturer may adjust component prices to recover part of material cost increases.",
+    "Manufacturer may adjust component prices for material cost increases; the parties shall share such increases equally.",
+    "Material cost increases shall be passed through to Customer; the parties shall share increases equally.",
+    "Material cost increases shall be passed through to Customer; the amount will be negotiated by the parties.",
+    "Material cost increases shall be passed through to Customer in an amount determined by Customer.",
+    "Material cost increases shall be passed through to Customer; Manufacturer will cover ten percent of increases.",
+    "Material cost increases shall be passed through to Customer; Supplier shall absorb the remainder.",
+    "Material cost increases shall be passed through to Customer; Manufacturer absorbs the first ten thousand dollars.",
+    "Material cost increases shall be passed through to Customer; the initial $10,000 shall be for Manufacturer's account.",
+    "Material cost increases shall be passed through to Customer; the first $10,000 of increases is excluded.",
+    "Material cost increases shall be passed through to Customer or, alternatively, absorbed by Manufacturer.",
+    "Material cost increases shall be passed through to Customer or be absorbed by the Manufacturer.",
+    "Material cost increases shall be passed through to Customer or shared by the parties.",
+    "Material cost increases shall be absorbed by Manufacturer or passed through to Customer.",
+    "Material cost increases shall be passed through to Customer and absorbed by Manufacturer in equal parts.",
+    "Material cost increases shall be passed through to Customer; Manufacturer's deductible is $10,000.",
+    "Material cost increases shall be passed through to Customer; Customer may choose the percentage it pays.",
+    "Material cost increases shall be passed through to Customer; Customer must approve the increase.",
+    "Customer shall bear material cost increases; the maximum recoverable quantity is 500 units.",
+    "Customer shall bear material cost increases; the maximum number of units is 500.",
+    "Customer shall bear material cost increases; the maximum annual volume is 500 units.",
+    "Customer shall bear material cost increases; the cap applies to eligible units.",
+    "Customer shall bear all material cost increases and Manufacturer shall absorb all labor.",
+    "Material cost increases shall be passed through to Customer; increases shall be split equally between the parties.",
+])
+def test_recovery_not_shown_to_be_full_is_review(sentence):
+    _assert_single(_COST, sentence, _R)
+
+
+# Cost: full recovery stays a commitment beside unrelated duties and quantities.
+
+@pytest.mark.parametrize("sentence", [
+    "Material cost increases shall be passed through to Customer at 100% of actual increases.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall maintain storage at 75% utilization.",
+    "Manufacturer may adjust component prices to recover all material cost increases on written notice.",
+    "Material cost increases and decreases shall be passed through to Customer.",
+    "Upward and downward material cost changes shall be passed through to Customer.",
+    "Customer shall bear material cost increases; maximum storage capacity is 500 pallets.",
+    "Manufacturer may adjust component prices every quarter on written notice.",
+    "Manufacturer may adjust component prices to recover 100% of material cost increases.",
+    "Manufacturer may adjust component prices to recover the full amount of material cost increases.",
+    "Manufacturer may adjust component prices to reflect material cost increases and decreases.",
+    "Manufacturer may adjust component prices on written notice; Manufacturer shall maintain storage at 75% utilization.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall retain records of material cost increases.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall absorb storage costs.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall retain material cost savings.",
+    "Material cost increases shall be passed through to Customer; Customer will decide the delivery schedule.",
+    "Material cost increases shall be passed through to Customer; Customer shall determine the amount of storage.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall pay a $500 storage fee.",
+    "Material cost increases shall be passed through to Customer; Manufacturer shall notify Customer of increases exceeding 5%.",
+    "Material cost increases shall be passed through to Customer; title is retained by Manufacturer.",
+    "Customer shall reimburse Manufacturer for all material cost increases borne by Manufacturer.",
+    "Customer shall bear all material cost increases quoted by a third party supplier.",
+    "Customer shall pay $50 per unit and all material cost increases.",
+    "Customer shall bear all material cost increases as provided in Section 4.2.",
+    "Customer shall bear material cost increases or surcharges.",
+    "Material cost increases shall be passed through to Customer or its designee.",
+    "Material cost increases shall be passed through to Customer at a rate of 100%.",
+    "Customer shall bear material cost increases; maximum order quantity is 500 units.",
+    "Customer shall bear material cost increases; maximum purchase order quantity is 500 units.",
+    "Customer shall bear material cost increases; the maximum production volume is 500 units per week.",
+    "Customer shall bear all material cost increases each quarter.",
+    "Manufacturer may adjust component prices within thirty (30) days of written notice.",
+    "Manufacturer may adjust component prices over the first 12 months of the term.",
+    "Customer shall bear all material cost increases during the first two years.",
+    "Customer shall bear all material cost increases above the quoted cost.",
+    "Customer shall bear all material cost increases on or after 1/1/2027.",
+    "Customer shall bear material cost increases; Manufacturer shall maintain warehouse humidity at 50%.",
+    "Customer shall bear material cost increases; Manufacturer shall maintain a safety stock of 20% of orders.",
+    "Customer shall bear material cost increases; Manufacturer shall ship two thirds of orders by air.",
+    "Customer shall bear material cost increases; risk of loss is borne by Manufacturer.",
+    "Customer shall bear material cost increases, and Customer shall approve engineering drawings.",
+    "Customer shall bear material cost increases; Manufacturer shall pay taxes on its own income.",
+    "Manufacturer may adjust component prices to pass through all material cost increases on written notice.",
+    "Manufacturer may increase component prices effective the first day of each quarter.",
+    "Customer shall bear all component price increases for part numbers in Schedule A.",
+    "Material cost increases shall be passed through to Customer at a rate equal to 100% of the increase.",
+    "Customer shall pay for 500 pounds of raw material and all material cost increases.",
+    "Customer shall bear material cost increases; Manufacturer's maximum storage capacity is 500 pallets.",
+    "Customer shall bear material cost increases; warehouse capacity has a maximum of 500 pallets.",
+    "Manufacturer may adjust component prices at any time to reflect raw material cost increases.",
+    "Customer shall reimburse Manufacturer for all material cost increases incurred by Manufacturer or its suppliers.",
+    "Customer shall reimburse Manufacturer for all material cost increases paid by Manufacturer.",
+    "Material cost increases shall be passed through to Customer; the parties shall share savings equally.",
+    "Material cost increases shall be passed through to Customer; the parties shall share forecast data.",
+])
+def test_full_recovery_beside_unrelated_terms_is_commitment(sentence):
+    _assert_single(_COST, sentence, _C)
+
+
+# The cap rule is shared: an ambiguous quantity cap withholds every topic's
+# commitment, and a named operational limit withholds none.
+
+@pytest.mark.parametrize("topic_id,sentence,label", [
+    (_TARIFF, "Customer shall bear all tariff increases; maximum eligible quantity is 500 units.", _R),
+    (_TARIFF, "Customer shall bear all tariffs; the maximum quantity is 500 units.", _R),
+    (_TARIFF, "Customer shall bear all tariffs capped at 5%.", _R),
+    (_TARIFF, "Customer shall bear all tariff increases; maximum storage capacity is 500 pallets.", _C),
+    (_TARIFF, "All tariff increases shall be passed through to Customer.", _C),
+    (_PAY, "Payment terms are net 30; maximum eligible quantity is 500 units.", _R),
+    (_PAY, "Payment terms are net 30; maximum storage capacity is 500 pallets.", _C),
+])
+def test_quantity_cap_rule_is_shared_by_topics(topic_id, sentence, label):
+    _assert_single(topic_id, sentence, label)
